@@ -7557,7 +7557,7 @@ class ChatViewModel : ViewModel() {
         } == true
         if (staleSession) {
             val storedId = handler.currentSessionId.value
-            if (gateway.ensureSlashSession(storedId, invalidateCurrent = true).isSuccess) {
+            if (gateway.ensureLiveSession(storedId, invalidateCurrent = true).isSuccess) {
                 exec = gateway.slashExec(commandLine)
             }
         }
@@ -7626,7 +7626,7 @@ class ChatViewModel : ViewModel() {
                     e.message?.contains("no active session", ignoreCase = true) == true
                 if (coldSession && depth == 0) {
                     val storedId = handler.currentSessionId.value
-                    if (gateway.ensureSlashSession(storedId).isSuccess) {
+                    if (gateway.ensureLiveSession(storedId).isSuccess) {
                         runServerSlashCommand(gateway, handler, commandLine, depth + 1)
                         return@fold
                     }

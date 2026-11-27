@@ -793,7 +793,7 @@ class GatewayChatClient(
                 val submittedText = (attachmentRefs + text)
                     .filter(String::isNotBlank)
                     .joinToString("\n\n")
-                val submitted = rpc(
+                suspend fun submitPromptOnce(): Result<JsonObject> = rpc(
                     "prompt.submit",
                     buildJsonObject {
                         put("session_id", liveSessionId ?: error("no live session"))
@@ -813,6 +813,7 @@ class GatewayChatClient(
                     // every event) owns liveness while this await is pending.
                     timeoutMs = promptSubmitTimeoutMs,
                 )
+                var submitted = submitPromptOnce()
                 if (submitted.isFailure) {
                     // Once this turn's own events are flowing (or it already
                     // finished), the prompt provably reached the server — a
@@ -829,32 +830,51 @@ class GatewayChatClient(
                         )
                         return@launch
                     }
-                    if (activeTurn === turn) activeTurn = null
-                    turn.disarmWatchdog()
+                    // 4001 "session not found": the gateway reaped this
+                    // runtime while the app still held the live id (idle WS
+                    // drop / backgrounding). The stored session survives, so
+                    // invalidate, resume-or-create once, and resubmit instead
+                    // of dead-ending the turn behind a stale id that every
+                    // manual retry would reuse too.
                     val submitError = submitted.exceptionOrNull()
-                    if (submitError.isAuthoritativePromptSubmitRejection()) {
-                        // Authoritative policy rejection: the gateway received
-                        // the prompt and deliberately refused to create the
-                        // first turn. Falling back to SSE would bypass the cap
-                        // and duplicate the optimistic user turn on another
-                        // transport. Surface the holder-aware upstream message
-                        // through the normal failed-turn callback instead.
-                        cleanupStagedAttachments(stagedImagePaths)
-                        turn.tracer.done("submit-rejected")
-                        turn.callbacks.onSubmitRejected(
-                            submitError?.message ?: "Hermes rejected the new session",
+                    if (submitError.isReapedLiveSession() &&
+                        ensureLiveSession(storedSessionId, invalidateCurrent = true).isSuccess
+                    ) {
+                        Log.i(
+                            TAG,
+                            "prompt.submit hit a reaped runtime — resumed and resubmitting " +
+                                "(session=$storedSessionId)",
                         )
-                        return@launch
+                        submitted = submitPromptOnce()
                     }
-                    if (attachments.isNotEmpty()) {
-                        cleanupStagedAttachments(stagedImagePaths)
-                        throw GatewayAttachmentPreflightException(
-                            submitError?.message ?: "attachment prompt submission could not be confirmed",
+                    if (submitted.isFailure) {
+                        if (activeTurn === turn) activeTurn = null
+                        turn.disarmWatchdog()
+                        val submitError = submitted.exceptionOrNull()
+                        if (submitError.isAuthoritativePromptSubmitRejection()) {
+                            // Authoritative policy rejection: the gateway received
+                            // the prompt and deliberately refused to create the
+                            // first turn. Falling back to SSE would bypass the cap
+                            // and duplicate the optimistic user turn on another
+                            // transport. Surface the holder-aware upstream message
+                            // through the normal failed-turn callback instead.
+                            cleanupStagedAttachments(stagedImagePaths)
+                            turn.tracer.done("submit-rejected")
+                            turn.callbacks.onSubmitRejected(
+                                submitError?.message ?: "Hermes rejected the new session",
+                            )
+                            return@launch
+                        }
+                        if (attachments.isNotEmpty()) {
+                            cleanupStagedAttachments(stagedImagePaths)
+                            throw GatewayAttachmentPreflightException(
+                                submitError?.message ?: "attachment prompt submission could not be confirmed",
+                            )
+                        }
+                        throw GatewayPreflightException(
+                            submitError?.message ?: "prompt.submit failed",
                         )
                     }
-                    throw GatewayPreflightException(
-                        submitError?.message ?: "prompt.submit failed",
-                    )
                 }
                 turn.markTransportAccepted()
                 (submitted.getOrNull()?.get("survivor_user_row_ids") as? JsonArray)?.let { raw ->
@@ -2790,15 +2810,15 @@ class GatewayChatClient(
     }
 
     /**
-     * Slash commands are session-scoped: `slash.exec` requires a live session
-     * id, and a cold chat (no turn yet) or a reaped runtime (idle WS drop) has
-     * none — server-side both dead-end with 4001. Mirror the send path's
-     * resume-or-create so a slash command typed before the first turn still
-     * runs: reuse the live id when present (unless [invalidateCurrent] says
-     * the runtime was reaped), resume the stored session when known, otherwise
-     * create one exactly like an ordinary send would.
+     * `slash.exec` and `prompt.submit` are session-scoped: both require a live
+     * session id, and a cold chat (no turn yet) or a reaped runtime (idle WS
+     * drop) has none — server-side both dead-end with 4001. Mirror the send
+     * path's resume-or-create so callers can run without one: reuse the live
+     * id when present (unless [invalidateCurrent] says the runtime was
+     * reaped), resume the stored session when known, otherwise create one
+     * exactly like an ordinary send would.
      */
-    suspend fun ensureSlashSession(
+    suspend fun ensureLiveSession(
         requestedStoredId: String?,
         invalidateCurrent: Boolean = false,
     ): Result<String> {
@@ -5826,6 +5846,15 @@ private fun Throwable?.isMethodNotFound(): Boolean {
 
 private fun Throwable?.isAuthoritativePromptSubmitRejection(): Boolean =
     (this as? GatewayRpcException)?.code in AUTHORITATIVE_PROMPT_SUBMIT_REJECTIONS
+
+/** 4001 naming the session: the live runtime was reaped/detached server-side. */
+private fun Throwable?.isReapedLiveSession(): Boolean {
+    val rpcError = this as? GatewayRpcException ?: return false
+    if (rpcError.code != 4001) return false
+    val message = rpcError.message.orEmpty()
+    return message.contains("session not found", ignoreCase = true) ||
+        message.contains("not in memory", ignoreCase = true)
+}
 
 private fun Throwable?.isApprovalModeUnsupported(): Boolean {
     val rpcError = this as? GatewayRpcException ?: return false

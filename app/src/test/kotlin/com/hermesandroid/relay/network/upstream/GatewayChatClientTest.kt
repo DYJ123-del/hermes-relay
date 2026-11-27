@@ -126,6 +126,9 @@ class GatewayClientHarness(
     @Volatile
     var promptSubmitPayload: JsonObject = buildJsonObject { put("ok", true) }
 
+    /** One-shot JSON-RPC error reply per method (removed after first use). */
+    val oneShotErrors = ConcurrentHashMap<String, JsonObject>()
+
     @Volatile
     var reasoningEffort = "medium"
 
@@ -571,14 +574,19 @@ class GatewayClientHarness(
                 }
                 else -> JsonObject(emptyMap())
             }
-            val reply = if (result != null) {
-                buildJsonObject {
+            val oneShotError = oneShotErrors.remove(method)
+            val reply = when {
+                oneShotError != null -> buildJsonObject {
+                    put("jsonrpc", "2.0")
+                    put("id", id.toLong())
+                    put("error", oneShotError)
+                }
+                result != null -> buildJsonObject {
                     put("jsonrpc", "2.0")
                     put("id", id.toLong())
                     put("result", result)
                 }
-            } else {
-                buildJsonObject {
+                else -> buildJsonObject {
                     put("jsonrpc", "2.0")
                     put("id", id.toLong())
                     put("error", buildJsonObject { put("message", "$method refused") })
@@ -3365,7 +3373,7 @@ class GatewayChatClientTest {
 
     @Test
     fun `ensure slash session creates one when cold with no stored session`() = runBlocking {
-        val live = client.ensureSlashSession(null).getOrThrow()
+        val live = client.ensureLiveSession(null).getOrThrow()
 
         assertEquals("live-1", live)
         harness.awaitRpc("session.create")
@@ -3374,7 +3382,7 @@ class GatewayChatClientTest {
 
     @Test
     fun `ensure slash session resumes the stored session when known`() = runBlocking {
-        val live = client.ensureSlashSession("stored-9").getOrThrow()
+        val live = client.ensureLiveSession("stored-9").getOrThrow()
 
         assertEquals("live-resumed", live)
         val resume = harness.awaitRpc("session.resume")
@@ -3384,10 +3392,10 @@ class GatewayChatClientTest {
 
     @Test
     fun `ensure slash session invalidates a reaped live id and resumes`() = runBlocking {
-        assertEquals("live-1", client.ensureSlashSession(null).getOrThrow())
+        assertEquals("live-1", client.ensureLiveSession(null).getOrThrow())
         harness.rpcLog.clear()
 
-        val live = client.ensureSlashSession("stored-9", invalidateCurrent = true).getOrThrow()
+        val live = client.ensureLiveSession("stored-9", invalidateCurrent = true).getOrThrow()
 
         assertEquals("live-resumed", live)
         assertEquals(1, harness.rpcLog.count { it.first == "session.resume" })
@@ -3398,8 +3406,35 @@ class GatewayChatClientTest {
     fun `ensure slash session surfaces a failed resume`() = runBlocking {
         harness.resumeFails = true
 
-        assertTrue(client.ensureSlashSession("stored-9").isFailure)
+        assertTrue(client.ensureLiveSession("stored-9").isFailure)
         assertTrue(harness.rpcLog.none { it.first == "session.create" })
+    }
+
+    @Test
+    fun `sendTurn recovers a reaped live runtime and resubmits`() = runBlocking {
+        // Bind a live session like an earlier turn did...
+        assertEquals("live-resumed", client.ensureLiveSession("stored-9").getOrThrow())
+        harness.rpcLog.clear()
+        // ...then the gateway reaps that runtime: the next prompt.submit is
+        // rejected with 4001 exactly once. The client must resume the stored
+        // session and resubmit instead of dead-ending behind the stale id.
+        harness.oneShotErrors["prompt.submit"] = buildJsonObject {
+            put("code", 4001)
+            put("message", "session not found")
+        }
+        val r = Recorder()
+        client.sendTurn("stored-9", "hello again", null, r.callbacks) { r.preflightFailures += it }
+
+        val submits = harness.awaitRpcCount("prompt.submit", 2)
+        assertEquals(
+            listOf("live-resumed", "live-resumed"),
+            submits.map { (it["session_id"] as? JsonPrimitive)?.contentOrNull },
+        )
+        harness.awaitRpcCount("session.resume", 1)
+        assertTrue(r.preflightFailures.isEmpty())
+        assertTrue(r.submitRejections.isEmpty())
+        assertTrue(r.resumeFailures.isEmpty())
+        assertTrue(r.errors.isEmpty())
     }
 
     @Test
