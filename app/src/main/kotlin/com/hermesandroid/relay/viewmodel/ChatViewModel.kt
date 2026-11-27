@@ -7546,7 +7546,21 @@ class ChatViewModel : ViewModel() {
         }
         val name = commandLine.removePrefix("/").substringBefore(' ')
 
-        val exec = gateway.slashExec(commandLine)
+        var exec = gateway.slashExec(commandLine)
+        // A 4001 with the server naming a session means the gateway reaped
+        // that runtime (idle WS drop / reconnect); the stored session usually
+        // survives, so invalidate the stale live id, resume-or-create once
+        // like a normal send, and retry instead of dead-ending.
+        val staleSession = exec.exceptionOrNull()?.let { failure ->
+            (failure as? GatewayRpcException)?.code == 4001 &&
+                failure.message?.contains("no live session", ignoreCase = true) != true
+        } == true
+        if (staleSession) {
+            val storedId = handler.currentSessionId.value
+            if (gateway.ensureSlashSession(storedId, invalidateCurrent = true).isSuccess) {
+                exec = gateway.slashExec(commandLine)
+            }
+        }
         exec.onSuccess { result ->
             val output = result.stringValue("output") ?: "(no output)"
             val warning = result.stringValue("warning")
@@ -7604,6 +7618,19 @@ class ChatViewModel : ViewModel() {
                 }
             },
             onFailure = { e ->
+                // Session-scoped commands (/goal, /loop, …) dead-end with 4001
+                // "no active session" on a cold chat. Resume-or-create once
+                // like a normal send, then retry the whole route — the retried
+                // slash.exec now has a live session id.
+                val coldSession = (e as? GatewayRpcException)?.code == 4001 &&
+                    e.message?.contains("no active session", ignoreCase = true) == true
+                if (coldSession && depth == 0) {
+                    val storedId = handler.currentSessionId.value
+                    if (gateway.ensureSlashSession(storedId).isSuccess) {
+                        runServerSlashCommand(gateway, handler, commandLine, depth + 1)
+                        return@fold
+                    }
+                }
                 handler.addSystemNotice("/$name failed: ${e.message ?: "unknown error"}")
             },
         )

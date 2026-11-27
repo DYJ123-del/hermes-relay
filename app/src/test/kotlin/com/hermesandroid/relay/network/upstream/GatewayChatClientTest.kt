@@ -3364,6 +3364,45 @@ class GatewayChatClientTest {
     }
 
     @Test
+    fun `ensure slash session creates one when cold with no stored session`() = runBlocking {
+        val live = client.ensureSlashSession(null).getOrThrow()
+
+        assertEquals("live-1", live)
+        harness.awaitRpc("session.create")
+        assertTrue(harness.rpcLog.none { it.first == "session.resume" })
+    }
+
+    @Test
+    fun `ensure slash session resumes the stored session when known`() = runBlocking {
+        val live = client.ensureSlashSession("stored-9").getOrThrow()
+
+        assertEquals("live-resumed", live)
+        val resume = harness.awaitRpc("session.resume")
+        assertEquals("stored-9", (resume["session_id"] as? JsonPrimitive)?.contentOrNull)
+        assertTrue(harness.rpcLog.none { it.first == "session.create" })
+    }
+
+    @Test
+    fun `ensure slash session invalidates a reaped live id and resumes`() = runBlocking {
+        assertEquals("live-1", client.ensureSlashSession(null).getOrThrow())
+        harness.rpcLog.clear()
+
+        val live = client.ensureSlashSession("stored-9", invalidateCurrent = true).getOrThrow()
+
+        assertEquals("live-resumed", live)
+        assertEquals(1, harness.rpcLog.count { it.first == "session.resume" })
+        assertTrue(harness.rpcLog.none { it.first == "session.create" })
+    }
+
+    @Test
+    fun `ensure slash session surfaces a failed resume`() = runBlocking {
+        harness.resumeFails = true
+
+        assertTrue(client.ensureSlashSession("stored-9").isFailure)
+        assertTrue(harness.rpcLog.none { it.first == "session.create" })
+    }
+
+    @Test
     fun `compress session preserves authoritative lock contention message`() {
         val r = Recorder()
         client.sendTurn(null, "long job", null, r.callbacks) { r.preflightFailures += it }

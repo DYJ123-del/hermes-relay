@@ -2790,6 +2790,85 @@ class GatewayChatClient(
     }
 
     /**
+     * Slash commands are session-scoped: `slash.exec` requires a live session
+     * id, and a cold chat (no turn yet) or a reaped runtime (idle WS drop) has
+     * none — server-side both dead-end with 4001. Mirror the send path's
+     * resume-or-create so a slash command typed before the first turn still
+     * runs: reuse the live id when present (unless [invalidateCurrent] says
+     * the runtime was reaped), resume the stored session when known, otherwise
+     * create one exactly like an ordinary send would.
+     */
+    suspend fun ensureSlashSession(
+        requestedStoredId: String?,
+        invalidateCurrent: Boolean = false,
+    ): Result<String> {
+        val requestedProfile = currentSessionProfile()
+        return runCatching {
+            connectMutex.withLock {
+                if (invalidateCurrent) liveSessionId = null
+                liveSessionId?.let { return@withLock it }
+                ensureConnected()
+                if (liveSessionId != null) return@withLock liveSessionId!!
+                if (!requestedStoredId.isNullOrBlank()) {
+                    val resumed = rpc(
+                        "session.resume",
+                        buildJsonObject {
+                            put("session_id", requestedStoredId)
+                            put("cols", DEFAULT_COLS)
+                            put("source", sessionSource)
+                            // Visible history comes from Dashboard HTTP, not this
+                            // binding response — same as the send path.
+                            put("omit_messages", true)
+                            requestedProfile?.let { put("profile", it) }
+                        },
+                    ).getOrElse { e ->
+                        throw GatewayAuthoritativeResumeException(
+                            e.message ?: "Hermes could not resume this session",
+                        )
+                    }
+                    val live = resumed.stringField("session_id")
+                        ?: throw GatewayAuthoritativeResumeException(
+                            "Hermes could not resume this session",
+                        )
+                    requireConfirmedSessionProfile(resumed, requestedProfile)
+                    liveSessionId = live
+                    storedSessionId = requestedStoredId
+                    liveSessionProfile = requestedProfile
+                    applySessionResultInfo(resumed)
+                    awaitSessionReadyIfRequired(live, resumed)
+                    return@withLock live
+                }
+                val created = rpc(
+                    "session.create",
+                    buildJsonObject {
+                        put("cols", DEFAULT_COLS)
+                        put("source", sessionSource)
+                        requestedProfile?.let { put("profile", it) }
+                        // Only non-model draft settings may ride session.create —
+                        // same constraint as the send path.
+                        currentSessionModel()?.let { sm ->
+                            sm.reasoningEffort?.takeIf { it.isNotBlank() }?.let { put("reasoning_effort", it) }
+                            sm.fast?.let { put("fast", it) }
+                        }
+                    },
+                ).getOrElse { e ->
+                    throw GatewayPreflightException("session.create failed: ${e.message}")
+                }
+                val live = created.stringField("session_id")
+                    ?: throw GatewayPreflightException("session.create returned no session_id")
+                requireConfirmedSessionProfile(created, requestedProfile)
+                val stored = created.stringField("stored_session_id") ?: live
+                liveSessionId = live
+                storedSessionId = stored
+                liveSessionProfile = requestedProfile
+                applySessionResultInfo(created)
+                awaitSessionReadyIfRequired(live, created)
+                live
+            }
+        }
+    }
+
+    /**
      * Run a full slash command line (`slash.exec {session_id, command}`) on
      * the live session. Returns the raw result object; failures carry the
      * JSON-RPC error code via [GatewayRpcException.code] — upstream rejects
