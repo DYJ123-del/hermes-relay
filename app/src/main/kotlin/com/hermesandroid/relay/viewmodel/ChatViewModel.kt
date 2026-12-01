@@ -7562,9 +7562,11 @@ class ChatViewModel : ViewModel() {
             }
         }
         exec.onSuccess { result ->
-            val output = result.stringValue("output") ?: "(no output)"
-            val warning = result.stringValue("warning")
-            handler.addSystemNotice(listOfNotNull(output, warning).joinToString("\n\n"))
+            // slash.exec does not always answer with {output}: /goal <text>,
+            // skills and aliases come back as type=send/skill/alias/prefill.
+            // Reading only "output" showed a bare "(no output)" and dropped
+            // the notice (and the goal's kick-off message) entirely.
+            handleGatewayCommandResult(gateway, result, commandLine, handler, depth)
             return
         }
         val failure = exec.exceptionOrNull()
@@ -7582,40 +7584,7 @@ class ChatViewModel : ViewModel() {
         val arg = commandLine.substringAfter(' ', "").trim().takeIf { it.isNotBlank() }
         gateway.commandDispatch(name, arg).fold(
             onSuccess = { result ->
-                when (result.stringValue("type")) {
-                    "exec", "plugin" ->
-                        handler.addSystemNotice(result.stringValue("output") ?: "(no output)")
-                    "skill" ->
-                        handler.addSystemNotice(safeGatewayCommandDisplay(result, commandLine))
-                    "alias" -> {
-                        val target = result.stringValue("target")
-                        if (target != null) {
-                            val line = if (target.startsWith("/")) target else "/$target"
-                            runServerSlashCommand(gateway, handler, line, depth + 1)
-                        }
-                    }
-                    "send" -> {
-                        result.stringValue("notice")?.let { handler.addSystemNotice(it) }
-                        result.stringValue("message")?.let { expandedMessage ->
-                            // The corrected gateway supplies a bounded literal
-                            // display alongside the expanded skill/send body.
-                            // Execute the expansion but keep it out of local UI,
-                            // checkpoints, titles, diagnostics, and retry text.
-                            sendMessageInternal(
-                                client = apiClient,
-                                handler = handler,
-                                text = safeGatewayCommandDisplay(result, commandLine),
-                                transportText = expandedMessage,
-                            )
-                        }
-                    }
-                    "prefill" -> {
-                        result.stringValue("notice")?.let { handler.addSystemNotice(it) }
-                        result.stringValue("message")?.let { _composerPrefill.trySend(it) }
-                    }
-                    else ->
-                        handler.addSystemNotice(result.stringValue("output") ?: "Command completed.")
-                }
+                handleGatewayCommandResult(gateway, result, commandLine, handler, depth)
             },
             onFailure = { e ->
                 // Session-scoped commands (/goal, /loop, …) dead-end with 4001
@@ -7634,6 +7603,70 @@ class ChatViewModel : ViewModel() {
                 handler.addSystemNotice("/$name failed: ${e.message ?: "unknown error"}")
             },
         )
+    }
+
+    /**
+     * Apply a typed gateway command result. `slash.exec` and
+     * `command.dispatch` answer with the same shapes — exec/plugin carry
+     * [output], skill/send/prefill carry [notice]/[message], alias points at
+     * another command line — so both routes share one interpreter. Skipping
+     * the dispatch (slash.exec used to read only "output") turned
+     * `/goal <text>` — type=send — into a bare "(no output)" and dropped the
+     * goal's kick-off message.
+     */
+    private suspend fun handleGatewayCommandResult(
+        gateway: GatewayChatClient,
+        result: JsonObject,
+        commandLine: String,
+        handler: ChatHandler,
+        depth: Int,
+    ) {
+        when (result.stringValue("type")) {
+            "exec", "plugin" -> {
+                val output = result.stringValue("output") ?: "Command completed."
+                val warning = result.stringValue("warning")
+                handler.addSystemNotice(listOfNotNull(output, warning).joinToString("\n\n"))
+            }
+            "skill" ->
+                handler.addSystemNotice(safeGatewayCommandDisplay(result, commandLine))
+            "alias" -> {
+                val target = result.stringValue("target")
+                if (target != null) {
+                    val line = if (target.startsWith("/")) target else "/$target"
+                    runServerSlashCommand(gateway, handler, line, depth + 1)
+                }
+            }
+            "send" -> {
+                result.stringValue("notice")?.let { handler.addSystemNotice(it) }
+                result.stringValue("message")?.let { expandedMessage ->
+                    // The corrected gateway supplies a bounded literal
+                    // display alongside the expanded skill/send body.
+                    // Execute the expansion but keep it out of local UI,
+                    // checkpoints, titles, diagnostics, and retry text.
+                    sendMessageInternal(
+                        client = apiClient,
+                        handler = handler,
+                        text = safeGatewayCommandDisplay(result, commandLine),
+                        transportText = expandedMessage,
+                    )
+                }
+            }
+            "prefill" -> {
+                result.stringValue("notice")?.let { handler.addSystemNotice(it) }
+                result.stringValue("message")?.let { _composerPrefill.trySend(it) }
+            }
+            else -> {
+                val output = result.stringValue("output")
+                val warning = result.stringValue("warning")
+                handler.addSystemNotice(
+                    if (output != null || warning != null) {
+                        listOfNotNull(output, warning).joinToString("\n\n")
+                    } else {
+                        "Command completed."
+                    },
+                )
+            }
+        }
     }
 
     // === Turn-complete notification ===

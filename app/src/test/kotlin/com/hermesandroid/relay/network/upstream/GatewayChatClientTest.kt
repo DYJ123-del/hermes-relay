@@ -3438,6 +3438,27 @@ class GatewayChatClientTest {
     }
 
     @Test
+    fun `listProcesses recovers a reaped live runtime`() = runBlocking {
+        // Same reaped-runtime story as the send path: the process panel must
+        // resume the stored session instead of polling a dead live id forever.
+        assertEquals("live-resumed", client.ensureLiveSession("stored-9").getOrThrow())
+        harness.rpcLog.clear()
+        harness.oneShotErrors["process.list"] = buildJsonObject {
+            put("code", 4001)
+            put("message", "session not found")
+        }
+
+        assertTrue(client.listProcesses().isSuccess)
+
+        val calls = harness.awaitRpcCount("process.list", 2)
+        assertEquals(
+            listOf("live-resumed", "live-resumed"),
+            calls.map { (it["session_id"] as? JsonPrimitive)?.contentOrNull },
+        )
+        assertTrue(harness.awaitRpcCount("session.resume", 1).isNotEmpty())
+    }
+
+    @Test
     fun `compress session preserves authoritative lock contention message`() {
         val r = Recorder()
         client.sendTurn(null, "long job", null, r.callbacks) { r.preflightFailures += it }

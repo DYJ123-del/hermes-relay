@@ -2681,10 +2681,18 @@ class GatewayChatClient(
             return Result.success(emptyList())
         }
         val sid = ensureLiveProcessSession().getOrElse { return Result.failure(it) }
-        val result = rpc(
+        var result = rpc(
             "process.list",
             buildJsonObject { put("session_id", sid) },
         )
+        if (result.isFailure && result.exceptionOrNull().isReapedLiveSession()) {
+            // The gateway reaped this runtime (idle WS drop) while we still
+            // held its id; polling it would 4001 forever. Resume the stored
+            // session once and retry.
+            result = retrySessionScopedAfterReap(result) {
+                rpc("process.list", buildJsonObject { put("session_id", it) })
+            }
+        }
         if (result.isFailure) {
             markProcessUnsupportedIfNeeded(result.exceptionOrNull())
             return Result.failure(result.exceptionOrNull() ?: GatewayRpcException("process.list failed"))
@@ -2794,13 +2802,24 @@ class GatewayChatClient(
             return Result.failure(processFeatureUnsupported())
         }
         val sid = ensureLiveProcessSession().getOrElse { return Result.failure(it) }
-        val result = rpc(
+        var result = rpc(
             "process.kill",
             buildJsonObject {
                 put("session_id", sid)
                 put("process_id", processId)
             },
         )
+        if (result.isFailure && result.exceptionOrNull().isReapedLiveSession()) {
+            result = retrySessionScopedAfterReap(result) { freshId ->
+                rpc(
+                    "process.kill",
+                    buildJsonObject {
+                        put("session_id", freshId)
+                        put("process_id", processId)
+                    },
+                )
+            }
+        }
         if (result.isFailure) {
             markProcessUnsupportedIfNeeded(result.exceptionOrNull())
             return Result.failure(result.exceptionOrNull() ?: GatewayRpcException("process.kill failed"))
@@ -2889,6 +2908,23 @@ class GatewayChatClient(
     }
 
     /**
+     * After a session-scoped RPC is rejected with a reaped-runtime 4001,
+     * resume the stored session once and re-run [retry] against the fresh
+     * live id. Returns the original failure when there is no stored session
+     * or the resume itself fails.
+     */
+    private suspend fun retrySessionScopedAfterReap(
+        failed: Result<JsonObject>,
+        retry: suspend (String) -> Result<JsonObject>,
+    ): Result<JsonObject> {
+        val stored = storedSessionId ?: return failed
+        if (ensureLiveSession(stored, invalidateCurrent = true).isFailure) return failed
+        val freshId = liveSessionId?.takeIf { it.isNotBlank() } ?: return failed
+        Log.i(TAG, "session-scoped RPC hit a reaped runtime — resumed and retrying (session=$stored)")
+        return retry(freshId)
+    }
+
+    /**
      * Run a full slash command line (`slash.exec {session_id, command}`) on
      * the live session. Returns the raw result object; failures carry the
      * JSON-RPC error code via [GatewayRpcException.code] — upstream rejects
@@ -2896,7 +2932,7 @@ class GatewayChatClient(
      * [commandDispatch] on that code is the CALLER's job.
      */
     suspend fun slashExec(command: String): Result<JsonObject> {
-        val sid = liveSessionId
+        val sid = liveSessionId?.takeIf { it.isNotBlank() }
             ?: return Result.failure(GatewayRpcException("no live session"))
         return rpc(
             "slash.exec",
