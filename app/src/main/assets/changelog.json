@@ -26,6 +26,11 @@
      "title": "Toolchain sync with upstream",
      "summary": "Synced with upstream dev including Android Gradle Plugin 9.5.3 dependency updates."
     }
+   ],
+   "compatibility": [
+  "Gateway slash commands require a Hermes Gateway that exposes commands.catalog and slash.exec.",
+  "Read-only archived conversations can be viewed but not continued; start a new chat to run commands there.",
+  "Standard Chat, history, and Manage keep working with upstream Hermes without the optional Hermes-Relay Plugin."
    ]
   },
 {
