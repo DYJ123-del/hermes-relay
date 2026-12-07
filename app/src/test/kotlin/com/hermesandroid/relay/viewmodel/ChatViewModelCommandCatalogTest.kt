@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.hermesandroid.relay.network.upstream.GatewayRpcException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -151,4 +152,23 @@ class ChatViewModelCommandCatalogTest {
             metadata,
         ),
     )
+
+    @Test
+    fun `read-only archive refusal is detected and never retried`() {
+        // The gateway's AuthorityRefusal('session_read_only') reaches the app
+        // as code 4001 with message "session_read_only".
+        val refusal = GatewayRpcException("session_read_only", code = 4001)
+        assertTrue(isReadOnlySessionRefusal(refusal))
+        // A middle layer may substitute the human detail instead.
+        assertTrue(
+            isReadOnlySessionRefusal(
+                GatewayRpcException("this stored conversation can be read but not continued; start a new chat"),
+            ),
+        )
+        // Unrelated 4001s must keep their retry paths.
+        assertFalse(isReadOnlySessionRefusal(GatewayRpcException("session not found", code = 4001)))
+        assertFalse(isReadOnlySessionRefusal(GatewayRpcException("no live session", code = 4001)))
+        assertFalse(isReadOnlySessionRefusal(GatewayRpcException("no active session", code = 4001)))
+        assertFalse(isReadOnlySessionRefusal(null))
+    }
 }

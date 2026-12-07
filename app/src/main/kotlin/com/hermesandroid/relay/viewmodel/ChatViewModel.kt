@@ -7547,6 +7547,18 @@ class ChatViewModel : ViewModel() {
         val name = commandLine.removePrefix("/").substringBefore(' ')
 
         var exec = gateway.slashExec(commandLine)
+        // A read-only stored conversation (a history mount / another owner's
+        // archive) refuses every session-scoped write with 4001
+        // "session_read_only". Retrying with a fresh live id can never help —
+        // and a resume-or-create fallback would silently re-target a NEW
+        // session — so surface it before the stale-session recovery below.
+        if (isReadOnlySessionRefusal(exec.exceptionOrNull())) {
+            handler.addSystemNotice(
+                "This conversation is a read-only archive — it can be viewed but not continued. " +
+                    "Start a new chat to use /$name.",
+            )
+            return
+        }
         // A 4001 with the server naming a session means the gateway reaped
         // that runtime (idle WS drop / reconnect); the stored session usually
         // survives, so invalidate the stale live id, resume-or-create once
@@ -7587,6 +7599,16 @@ class ChatViewModel : ViewModel() {
                 handleGatewayCommandResult(gateway, result, commandLine, handler, depth)
             },
             onFailure = { e ->
+                // Read-only archives refuse here too (slash.exec may have
+                // fallen through on a different code first) — same clear
+                // dead-end as above, never a resume-or-create retry.
+                if (isReadOnlySessionRefusal(e)) {
+                    handler.addSystemNotice(
+                        "This conversation is a read-only archive — it can be viewed but not continued. " +
+                            "Start a new chat to use /$name.",
+                    )
+                    return@fold
+                }
                 // Session-scoped commands (/goal, /loop, …) dead-end with 4001
                 // "no active session" on a cold chat. Resume-or-create once
                 // like a normal send, then retry the whole route — the retried
@@ -12393,6 +12415,21 @@ internal fun mobileBlockedSlashNotice(normalizedName: String): String? =
         "update" -> "/update is only available from messaging platforms. Run `hermes update` from the terminal."
         else -> null
     }
+
+/**
+ * True when a session-scoped RPC failure is the gateway's read-only archive
+ * refusal: `AuthorityRefusal('session_read_only')` reaches the client as
+ * code 4001 with message "session_read_only" (or its human detail when a
+ * middle layer substitutes it). Retry paths must dead-end on it: a history
+ * mount can never be resumed, and a create fallback would silently run the
+ * command on a NEW session instead of the conversation being viewed.
+ */
+internal fun isReadOnlySessionRefusal(failure: Throwable?): Boolean {
+    if (failure == null) return false
+    val message = failure.message ?: return false
+    return message.contains("session_read_only") ||
+        message.contains("read but not continued", ignoreCase = true)
+}
 
 private fun JsonObject?.booleanValue(vararg keys: String): Boolean? {
     if (this == null) return null
