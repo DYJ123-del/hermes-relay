@@ -2470,6 +2470,52 @@ class GatewayChatClientTest {
     }
 
     @Test
+    fun `sendTurn forks a fresh session when the durable row is gone`() {
+        // 4001 not_found: the stored session row no longer exists server-side
+        // (reaped + swept). The send must NOT dead-end: fall through to
+        // session.create and submit the prompt on the fresh live session.
+        harness.oneShotErrors["session.resume"] = buildJsonObject {
+            put("code", 4001)
+            put("message", "not_found")
+        }
+        val r = Recorder()
+        client.sendTurn("api_123_dead", "hi", "hi", r.callbacks) { r.preflightFailures += it }
+        harness.awaitRpc("session.create")
+        val submits = harness.awaitRpc("prompt.submit")
+        assertEquals("live-1", submits.first()["session_id"] as? JsonPrimitive?.contentOrNull)
+        assertTrue(r.resumeFailures.isEmpty())
+        assertTrue(r.preflightFailures.isEmpty())
+        assertTrue(r.errors.isEmpty())
+        // The turn's session id callback carries the fresh stored session.
+        waitUntil { r.sessionIds.isNotEmpty() }
+        assertEquals("20260612_120000_abc123", r.sessionIds.first())
+    }
+
+    @Test
+    fun `ensureLiveSession forks a fresh session when the durable row is gone`() = runBlocking {
+        harness.oneShotErrors["session.resume"] = buildJsonObject {
+            put("code", 4001)
+            put("message", "not_found")
+        }
+        val live = client.ensureLiveSession("stored-gone").getOrThrow()
+        assertEquals("live-1", live)
+        assertTrue(harness.rpcLog.any { it.first == "session.create" })
+    }
+
+    @Test
+    fun `reaped-runtime 4001 still resumes instead of forking`() = runBlocking {
+        // `session not found` (4001, row still exists) keeps the old
+        // semantics: resume recovers it; never fork a context-free session.
+        harness.resumeFails = false
+        harness.oneShotErrors["session.resume"] = buildJsonObject {
+            put("code", 4001)
+            put("message", "session not found")
+        }
+        assertTrue(client.ensureLiveSession("stored-gone").isFailure)
+        assertTrue(harness.rpcLog.none { it.first == "session.create" })
+    }
+
+    @Test
     fun `profile-mismatched resume is visible and never submits the continuation`() {
         client.sessionProfileProvider = { "mizu" }
         harness.sessionProfileOverride = "default"

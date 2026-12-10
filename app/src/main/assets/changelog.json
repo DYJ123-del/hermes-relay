@@ -1,7 +1,31 @@
 {
  "schema": 3,
  "versions": [
-{
+  {
+   "version": "1.19.4",
+   "title": "Recovery from dead conversations",
+   "date": "2026-12-10",
+   "summary": "When the server can no longer restore your stored conversation (its session was reaped or cleaned up), sending a message now continues in a fresh conversation instead of getting no reply at all.",
+   "changes": [
+    {
+     "id": "gone-session-send-fallback",
+     "kind": "fixed",
+     "title": "Sends no longer dead-end on dead conversations",
+     "summary": "If your stored conversation can no longer be resumed on the server (4001 not_found), sending a message now starts a fresh conversation instead of failing silently; the old one stays in your list as history.",
+     "highlight": true
+    },
+    {
+     "id": "gone-session-recovery-notice",
+     "kind": "improved",
+     "title": "Actionable notice when a conversation ended server-side",
+     "summary": "Opening a conversation the server has ended now shows a clear notice to start a new chat instead of the raw not_found error."
+    }
+   ],
+   "compatibility": [
+    "The fresh-conversation fallback applies only to the 4001 not_found refusal (the durable row is gone). Reaped runtimes (4001 'session not found', row still exists) keep the previous resume-and-resubmit recovery."
+   ]
+  },
+  {
    "version": "1.19.3",
    "title": "Commands that actually work on mobile",
    "date": "2026-12-07",
@@ -28,12 +52,12 @@
     }
    ],
    "compatibility": [
-  "Gateway slash commands require a Hermes Gateway that exposes commands.catalog and slash.exec.",
-  "Read-only archived conversations can be viewed but not continued; start a new chat to run commands there.",
-  "Standard Chat, history, and Manage keep working with upstream Hermes without the optional Hermes-Relay Plugin."
+    "Gateway slash commands require a Hermes Gateway that exposes commands.catalog and slash.exec.",
+    "Read-only archived conversations can be viewed but not continued; start a new chat to run commands there.",
+    "Standard Chat, history, and Manage keep working with upstream Hermes without the optional Hermes-Relay Plugin."
    ]
   },
-{
+  {
    "version": "1.19.0",
    "title": "Reliable chats, alerts, and voice",
    "date": "2026-10-20",
@@ -184,8 +208,19 @@
    "date": "2026-09-29",
    "summary": "Dashboard browser sign-in stays connected while you complete the provider flow and return to Hermes-Relay. Callback pages show which provider handled the attempt.",
    "changes": [
-    {"id": "native-signin-foreground", "kind": "fixed", "title": "Finish browser sign-in", "summary": "The app keeps the sign-in callback and session check connected while the browser is open, then ends the sign-in notification when the attempt finishes or is canceled.", "highlight": true},
-    {"id": "native-signin-provider-pages", "kind": "improved", "title": "Recognize the sign-in provider", "summary": "Browser callback success and error pages identify the selected provider and use guidance that applies to self-hosted and hosted Hermes."}
+    {
+     "id": "native-signin-foreground",
+     "kind": "fixed",
+     "title": "Finish browser sign-in",
+     "summary": "The app keeps the sign-in callback and session check connected while the browser is open, then ends the sign-in notification when the attempt finishes or is canceled.",
+     "highlight": true
+    },
+    {
+     "id": "native-signin-provider-pages",
+     "kind": "improved",
+     "title": "Recognize the sign-in provider",
+     "summary": "Browser callback success and error pages identify the selected provider and use guidance that applies to self-hosted and hosted Hermes."
+    }
    ],
    "compatibility": [
     "Browser sign-in continues to use upstream Hermes Dashboard; no Hermes-Relay Plugin update is required."
@@ -199,18 +234,82 @@
    "date": "2026-09-28",
    "summary": "Current Hermes prompts work on Android again. Gateway setup, sign-in, voice handoff, media, and session navigation are more reliable, with optional Secure Link support.",
    "changes": [
-    {"id": "gateway-server-requests", "kind": "fixed", "title": "Answer current Hermes prompts", "summary": "Clarify, approval, sudo, and secret cards work with current Hermes Gateway requests. Clarify answers remain in progress across reconnects, and unsupported requests fail clearly.", "highlight": true},
-    {"id": "native-dashboard-callback", "kind": "fixed", "title": "Finish Dashboard sign-in reliably", "summary": "Incomplete browser callbacks cannot hold later sign-in attempts or prevent cancellation and timeout.", "highlight": true},
-    {"id": "gateway-onboarding-consent", "kind": "improved", "title": "Set up Gateways with clearer checks", "summary": "Setup verifies Dashboard access, explains authentication failures, accepts custom ports, and asks for exact-address consent before HTTP use.", "highlight": true},
-    {"id": "secure-link-client", "kind": "added", "title": "Use paired Secure Link routes", "summary": "Paired certificate checks cover HTTP, Gateway, and voice traffic. Route details show the active HTTPS Dashboard address.", "highlight": true},
-    {"id": "wide-sessions-sidebar", "kind": "added", "title": "Keep Sessions visible on wide screens", "summary": "An optional sidebar keeps session navigation beside Chat on larger layouts."},
-    {"id": "supergrok-usage", "kind": "added", "title": "See SuperGrok usage", "summary": "New installs show SuperGrok subscription usage by default when the host provides it; existing display preferences stay intact."},
-    {"id": "gateway-foreground-start", "kind": "fixed", "title": "Avoid a connection-service startup crash", "summary": "Accepted foreground starts settle before local retention stops, while active Hermes turns remain protected."},
-    {"id": "standard-voice-completions", "kind": "fixed", "title": "Hear live background completions", "summary": "Standard Voice speaks later answers in its active conversation once, while Stop and conversation changes discard pending speech."},
-    {"id": "voice-fallback-diagnostics", "kind": "improved", "title": "Understand voice fallback", "summary": "A failed streaming provider now shows a warning, keeps queued speech when basic TTS takes over, and exposes synthesis and player timing. Audible basic-TTS pauses remain under investigation."},
-    {"id": "chat-model-cold-load", "kind": "fixed", "title": "Open models before the first message", "summary": "Chat loads Gateway model choices when the picker opens and distinguishes loading, unavailable, and empty results."},
-    {"id": "appearance-cold-start", "kind": "fixed", "title": "Restore Appearance on launch", "summary": "The saved palette and light/dark choice apply before the first app frame."},
-    {"id": "proactive-thread-media", "kind": "fixed", "title": "Show media in phone Threads", "summary": "Proactive messages render media attachments while preserving multiline text and clean notification previews."}
+    {
+     "id": "gateway-server-requests",
+     "kind": "fixed",
+     "title": "Answer current Hermes prompts",
+     "summary": "Clarify, approval, sudo, and secret cards work with current Hermes Gateway requests. Clarify answers remain in progress across reconnects, and unsupported requests fail clearly.",
+     "highlight": true
+    },
+    {
+     "id": "native-dashboard-callback",
+     "kind": "fixed",
+     "title": "Finish Dashboard sign-in reliably",
+     "summary": "Incomplete browser callbacks cannot hold later sign-in attempts or prevent cancellation and timeout.",
+     "highlight": true
+    },
+    {
+     "id": "gateway-onboarding-consent",
+     "kind": "improved",
+     "title": "Set up Gateways with clearer checks",
+     "summary": "Setup verifies Dashboard access, explains authentication failures, accepts custom ports, and asks for exact-address consent before HTTP use.",
+     "highlight": true
+    },
+    {
+     "id": "secure-link-client",
+     "kind": "added",
+     "title": "Use paired Secure Link routes",
+     "summary": "Paired certificate checks cover HTTP, Gateway, and voice traffic. Route details show the active HTTPS Dashboard address.",
+     "highlight": true
+    },
+    {
+     "id": "wide-sessions-sidebar",
+     "kind": "added",
+     "title": "Keep Sessions visible on wide screens",
+     "summary": "An optional sidebar keeps session navigation beside Chat on larger layouts."
+    },
+    {
+     "id": "supergrok-usage",
+     "kind": "added",
+     "title": "See SuperGrok usage",
+     "summary": "New installs show SuperGrok subscription usage by default when the host provides it; existing display preferences stay intact."
+    },
+    {
+     "id": "gateway-foreground-start",
+     "kind": "fixed",
+     "title": "Avoid a connection-service startup crash",
+     "summary": "Accepted foreground starts settle before local retention stops, while active Hermes turns remain protected."
+    },
+    {
+     "id": "standard-voice-completions",
+     "kind": "fixed",
+     "title": "Hear live background completions",
+     "summary": "Standard Voice speaks later answers in its active conversation once, while Stop and conversation changes discard pending speech."
+    },
+    {
+     "id": "voice-fallback-diagnostics",
+     "kind": "improved",
+     "title": "Understand voice fallback",
+     "summary": "A failed streaming provider now shows a warning, keeps queued speech when basic TTS takes over, and exposes synthesis and player timing. Audible basic-TTS pauses remain under investigation."
+    },
+    {
+     "id": "chat-model-cold-load",
+     "kind": "fixed",
+     "title": "Open models before the first message",
+     "summary": "Chat loads Gateway model choices when the picker opens and distinguishes loading, unavailable, and empty results."
+    },
+    {
+     "id": "appearance-cold-start",
+     "kind": "fixed",
+     "title": "Restore Appearance on launch",
+     "summary": "The saved palette and light/dark choice apply before the first app frame."
+    },
+    {
+     "id": "proactive-thread-media",
+     "kind": "fixed",
+     "title": "Show media in phone Threads",
+     "summary": "Proactive messages render media attachments while preserving multiline text and clean notification previews."
+    }
    ],
    "compatibility": [
     "Standard Chat and Voice continue to use upstream Hermes; Secure Link and enhanced tools use the optional Hermes-Relay Plugin 1.12.0.",
@@ -226,11 +325,39 @@
    "date": "2026-09-13",
    "summary": "Google Play gains optional voice controls over other apps. Clarify questions, profile names, and chat context are easier to follow without losing confirmed answers or saved conversations.",
    "changes": [
-    {"id": "play-voice-overlay", "kind": "added", "title": "Keep voice controls over other apps", "summary": "Start Voice Overlay from Voice Focus after granting microphone, notification, and display-over-other-apps access. Stop voice from its controls or persistent notification; screen lock and permission loss end the session.", "highlight": true},
-    {"id": "clarify-batches", "kind": "fixed", "title": "Answer Clarify questions one at a time", "summary": "Multi-question requests support separate choices and custom answers. Confirmed progress survives reconnects, and failed sends keep the current answer available.", "highlight": true},
-    {"id": "chat-card-surfaces", "kind": "improved", "title": "Read cleaner chat cards", "summary": "Standalone response cards lose the extra outer bubble, assistant messages use quieter surfaces, and delivery status sits beside the timestamp."},
-    {"id": "transport-context-preview", "kind": "fixed", "title": "See which context your chat can send", "summary": "Gateway previews mark phone status and turn context as unavailable. Automatic phone-status sharing is labeled for API-only chats, where it remains supported."},
-    {"id": "profile-display-names", "kind": "fixed", "title": "Recognize profiles by their display names", "summary": "Profiles use their Hermes display names, and the resolved server default appears under its agent identity. Explicit profile choices and saved conversations are preserved.", "highlight": true}
+    {
+     "id": "play-voice-overlay",
+     "kind": "added",
+     "title": "Keep voice controls over other apps",
+     "summary": "Start Voice Overlay from Voice Focus after granting microphone, notification, and display-over-other-apps access. Stop voice from its controls or persistent notification; screen lock and permission loss end the session.",
+     "highlight": true
+    },
+    {
+     "id": "clarify-batches",
+     "kind": "fixed",
+     "title": "Answer Clarify questions one at a time",
+     "summary": "Multi-question requests support separate choices and custom answers. Confirmed progress survives reconnects, and failed sends keep the current answer available.",
+     "highlight": true
+    },
+    {
+     "id": "chat-card-surfaces",
+     "kind": "improved",
+     "title": "Read cleaner chat cards",
+     "summary": "Standalone response cards lose the extra outer bubble, assistant messages use quieter surfaces, and delivery status sits beside the timestamp."
+    },
+    {
+     "id": "transport-context-preview",
+     "kind": "fixed",
+     "title": "See which context your chat can send",
+     "summary": "Gateway previews mark phone status and turn context as unavailable. Automatic phone-status sharing is labeled for API-only chats, where it remains supported."
+    },
+    {
+     "id": "profile-display-names",
+     "kind": "fixed",
+     "title": "Recognize profiles by their display names",
+     "summary": "Profiles use their Hermes display names, and the resolved server default appears under its agent identity. Explicit profile choices and saved conversations are preserved.",
+     "highlight": true
+    }
    ],
    "compatibility": [
     "Voice Overlay is now available in Google Play and sideload builds. Device Control remains sideload-only.",

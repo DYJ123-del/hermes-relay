@@ -1485,7 +1485,16 @@ class GatewayChatClient(
                         preferredLiveId?.let { liveId ->
                             claimedBackground?.let { backgroundTurns.putIfAbsent(liveId, it) }
                         }
-                        throw error
+                        // [LOCALPATCH-APP] A `not_found` durable row is not a
+                        // transient failure the user can fix by retrying:
+                        // surface an actionable message instead of the raw
+                        // "not_found" reason.
+                        throw if (isSessionGone(error)) {
+                            GatewayRpcException(
+                                "This conversation ended on the server; start a new chat",
+                                4001,
+                            )
+                        } else error
                     }
                 } catch (error: Throwable) {
                     synchronized(recoveryEventLock) { recoveryEvents = null }
@@ -2849,7 +2858,7 @@ class GatewayChatClient(
                 ensureConnected()
                 if (liveSessionId != null) return@withLock liveSessionId!!
                 if (!requestedStoredId.isNullOrBlank()) {
-                    val resumed = rpc(
+                    val attempted = rpc(
                         "session.resume",
                         buildJsonObject {
                             put("session_id", requestedStoredId)
@@ -2860,22 +2869,27 @@ class GatewayChatClient(
                             put("omit_messages", true)
                             requestedProfile?.let { put("profile", it) }
                         },
-                    ).getOrElse { e ->
+                    )
+                    val result = attempted.getOrNull()
+                    val resumeError = attempted.exceptionOrNull()
+                    val live = result?.stringField("session_id")
+                    if (live != null) {
+                        requireConfirmedSessionProfile(result, requestedProfile)
+                        liveSessionId = live
+                        storedSessionId = requestedStoredId
+                        liveSessionProfile = requestedProfile
+                        applySessionResultInfo(result)
+                        awaitSessionReadyIfRequired(live, result)
+                        return@withLock live
+                    }
+                    // [LOCALPATCH-APP] see ensureSession: a `not_found` durable
+                    // row falls through to the create branch instead of
+                    // dead-ending every caller with the stale id.
+                    if (!isSessionGone(resumeError)) {
                         throw GatewayAuthoritativeResumeException(
-                            e.message ?: "Hermes could not resume this session",
+                            resumeError?.message ?: "Hermes could not resume this session",
                         )
                     }
-                    val live = resumed.stringField("session_id")
-                        ?: throw GatewayAuthoritativeResumeException(
-                            "Hermes could not resume this session",
-                        )
-                    requireConfirmedSessionProfile(resumed, requestedProfile)
-                    liveSessionId = live
-                    storedSessionId = requestedStoredId
-                    liveSessionProfile = requestedProfile
-                    applySessionResultInfo(resumed)
-                    awaitSessionReadyIfRequired(live, resumed)
-                    return@withLock live
                 }
                 val created = rpc(
                     "session.create",
@@ -2918,6 +2932,11 @@ class GatewayChatClient(
         retry: suspend (String) -> Result<JsonObject>,
     ): Result<JsonObject> {
         val stored = storedSessionId ?: return failed
+        // [LOCALPATCH-APP] A `not_found` failure means the durable row itself
+        // is gone: ensureLiveSession would now fork a fresh session, and
+        // re-running this session-scoped RPC against a context-free session
+        // would be wrong. Fail fast with the original error.
+        if (isSessionGone(failed.exceptionOrNull())) return failed
         if (ensureLiveSession(stored, invalidateCurrent = true).isFailure) return failed
         val freshId = liveSessionId?.takeIf { it.isNotBlank() } ?: return failed
         Log.i(TAG, "session-scoped RPC hit a reaped runtime — resumed and retrying (session=$stored)")
@@ -3806,9 +3825,19 @@ class GatewayChatClient(
                 awaitSessionReadyIfRequired(live, result)
                 return
             }
-            throw GatewayAuthoritativeResumeException(
-                resumeError?.message ?: "Hermes could not resume this session",
-            )
+            // [LOCALPATCH-APP] A `not_found` resume means the durable row is gone
+            // server-side (ws_orphan_reap then swept, or a 1.0.0 authority that
+            // refuses cold restores). The old code dead-ended EVERY send on the
+            // pinned id — "message sent, no reply, ever". Fall through to the
+            // create branch so the send lands in a fresh session; the
+            // conversation list keeps the dead row as read-only history.
+            // Other refusals (reaped runtime, profile mismatch, transport)
+            // stay terminal.
+            if (!isSessionGone(resumeError)) {
+                throw GatewayAuthoritativeResumeException(
+                    resumeError?.message ?: "Hermes could not resume this session",
+                )
+            }
         }
 
         val created = rpc(
@@ -5545,6 +5574,17 @@ internal enum class GatewayConnectFailureStage(val logName: String) {
 
 /** Server intentionally refused a durable resume; never create/fallback into a context-free turn. */
 internal class GatewayAuthoritativeResumeException(message: String) : Exception(message)
+
+/**
+ * True when a resume/restore failure is the gateway's `4001 not_found`: the durable session
+ * ROW is gone server-side (reaped by the orphan sweep and then pruned, or a 1.0.0 authority
+ * that refuses cold restores). Only that exact error may fork a fresh `session.create` —
+ * other 4001s keep their semantics: a reaped runtime replies `4001 "session not found"`
+ * (the row still exists: resume + resubmit recovers it) and `profile_mismatch` /
+ * `permission_denied` are user/config errors, not gone sessions.
+ */
+internal fun isSessionGone(error: Throwable?): Boolean =
+    error is GatewayRpcException && error.code == 4001 && error.message == "not_found"
 
 /** [code] is the JSON-RPC error code when the failure came from the server (e.g. 4018, -32601). */
 internal class GatewayRpcException(message: String, val code: Int? = null) : Exception(message)
