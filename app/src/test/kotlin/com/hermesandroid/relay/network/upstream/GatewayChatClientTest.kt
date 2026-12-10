@@ -2482,7 +2482,7 @@ class GatewayChatClientTest {
         client.sendTurn("api_123_dead", "hi", "hi", r.callbacks) { r.preflightFailures += it }
         harness.awaitRpc("session.create")
         val submits = harness.awaitRpc("prompt.submit")
-        assertEquals("live-1", submits.first()["session_id"] as? JsonPrimitive?.contentOrNull)
+        assertEquals("live-1", (submits["session_id"] as? JsonPrimitive)?.contentOrNull)
         assertTrue(r.resumeFailures.isEmpty())
         assertTrue(r.preflightFailures.isEmpty())
         assertTrue(r.errors.isEmpty())
