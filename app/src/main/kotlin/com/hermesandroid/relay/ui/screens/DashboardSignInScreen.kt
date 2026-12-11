@@ -41,13 +41,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import com.hermesandroid.relay.ui.tv.tvAutoFocus
+import com.hermesandroid.relay.ui.tv.tvFocusRing
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.hermesandroid.relay.R
@@ -1012,6 +1019,11 @@ private fun DashboardSignInForm(
 ) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    // TV: username → password → sign-in button is one D-pad chain; focus
+    // starts on the username field when the form appears.
+    val usernameFocus = remember { FocusRequester() }
+    val passwordFocus = remember { FocusRequester() }
+    val signInFocus = remember { FocusRequester() }
     val browserProviders = providers.filter {
         dashboardProviderEntryMode(it, authFlows) != DashboardProviderEntryMode.Password
     }
@@ -1039,7 +1051,9 @@ private fun DashboardSignInForm(
         Button(
             onClick = { onOAuthSignIn(provider) },
             enabled = !actionInFlight,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .tvFocusRing(),
         ) {
             Text(stringResource(R.string.dashboard_signin_with_provider, provider.displayName ?: provider.name))
         }
@@ -1048,14 +1062,18 @@ private fun DashboardSignInForm(
         OutlinedButton(
             onClick = onContinueNativeSignIn,
             enabled = !nativeRestartInFlight,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .tvFocusRing(),
         ) {
             Text(stringResource(R.string.dashboard_native_signin_continue))
         }
         TextButton(
             onClick = onCancelNativeSignIn,
             enabled = !nativeRestartInFlight,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .tvFocusRing(),
         ) {
             Text(stringResource(R.string.dashboard_cancel))
         }
@@ -1066,21 +1084,35 @@ private fun DashboardSignInForm(
             value = username,
             onValueChange = { username = it },
             label = { Text(stringResource(R.string.dashboard_username)) },
-            modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(usernameFocus)
+                .focusProperties { down = passwordFocus }
+                .tvAutoFocus(Unit)
+                .tvFocusRing(),
         )
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
             label = { Text(stringResource(R.string.dashboard_password)) },
-            modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(passwordFocus)
+                .focusProperties { down = signInFocus }
+                .tvFocusRing(),
         )
         Button(
             onClick = { onSignIn(passwordProvider?.name ?: "basic", username, password) },
             enabled = !actionInFlight && username.isNotBlank() && password.isNotBlank(),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(signInFocus)
+                .tvFocusRing(),
         ) {
             Text(if (actionInFlight) stringResource(R.string.dashboard_signing_in) else stringResource(R.string.dashboard_sign_in))
         }

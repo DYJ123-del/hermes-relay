@@ -1,8 +1,12 @@
 package com.hermesandroid.relay
 
 import android.animation.ObjectAnimator
+import android.app.UiModeManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.os.Build
@@ -138,9 +142,35 @@ class MainActivity : AppCompatActivity() {
             com.hermesandroid.relay.assistant.AssistantSessionProtocol.restoreActivation(this)
         }
         // === END PHASE3-safety-rails-followup ===
-        setContent {
-            RelayApp()
+        // TV form-factor support. The manifest keeps a phone-friendly portrait
+        // lock, but on a television that letterboxes the app into a narrow
+        // column. Detect the TV mode once and switch to landscape + expose the
+        // flag to Compose so wizard steps can auto-focus their primary action
+        // for D-pad users. `orientation` is already in android:configChanges,
+        // so this does not recreate the activity.
+        val isTvUi = isTelevisionUi()
+        if (isTvUi) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
+        setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.hermesandroid.relay.ui.tv.LocalIsTvUi provides isTvUi,
+            ) {
+                RelayApp()
+            }
+        }
+    }
+
+    /**
+     * Television detection that works across the Chinese Android TV boxes
+     * that only advertise the leanback system feature, and the AOSP TV boxes
+     * that only set the uiMode. Either signal is sufficient.
+     */
+    private fun isTelevisionUi(): Boolean {
+        val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+        if (uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) return true
+        return packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+            packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -80,6 +80,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import com.hermesandroid.relay.ui.tv.tvAutoFocus
+import com.hermesandroid.relay.ui.tv.tvFocusRing
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.Alignment
@@ -1749,6 +1754,14 @@ private fun NewNearbyHermesStep(
                             onClick = { onSelect(candidate) },
                             enabled = setupReady,
                             status = stringResource(R.string.cw_ready),
+                            // TV: when the LAN scan lands, the remote user is
+                            // dropped straight onto the discovered gateway row
+                            // so one OK press connects.
+                            modifier = if (index == 0) {
+                                Modifier.tvAutoFocus(results.size, busy, setupReady)
+                            } else {
+                                Modifier
+                            },
                         )
                     }
                 } else {
@@ -1763,6 +1776,8 @@ private fun NewNearbyHermesStep(
                         onClick = onSearchAgain,
                         enabled = setupReady && !busy,
                         showProgress = busy,
+                        // TV: focus the retry row once the (failed) scan settles.
+                        modifier = Modifier.tvAutoFocus(results.size, busy, setupReady),
                     )
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -1843,10 +1858,12 @@ private fun GatewayChooserRow(
     enabled: Boolean,
     status: String? = null,
     showProgress: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .tvFocusRing()
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1958,6 +1975,11 @@ private fun DashboardManualStep(
     val normalizedAddress = Connection.normalizeDashboardUrlInput(resolvedAddress)
     val httpAccepted = !com.hermesandroid.relay.data.dashboardHttpConsentRequired(normalizedAddress) ||
         httpConsentOrigin == com.hermesandroid.relay.data.dashboardHttpOrigin(normalizedAddress)
+    // TV: focus lands on the address field when the step appears, and D-pad
+    // down from the field goes straight to the primary button instead of
+    // relying on the default focus search order.
+    val addressFocus = remember { FocusRequester() }
+    val submitFocus = remember { FocusRequester() }
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(
             text = stringResource(
@@ -2015,7 +2037,12 @@ private fun DashboardManualStep(
             keyboardActions = KeyboardActions(onGo = {
                 if (address.isNotBlank() && fieldError == null && !busy && httpAccepted) onSubmit(resolvedAddress)
             }),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(addressFocus)
+                .focusProperties { down = submitFocus }
+                .tvAutoFocus(Unit)
+                .tvFocusRing(),
         )
         if (intent == DashboardEntryIntent.Cloud) {
             TextButton(
@@ -2042,13 +2069,24 @@ private fun DashboardManualStep(
             Text(stringResource(R.string.cw_setup_guide))
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+            OutlinedButton(
+                onClick = onBack,
+                enabled = !busy,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .tvFocusRing(),
+            ) {
                 Text(stringResource(R.string.cw_back))
             }
             Button(
                 onClick = { onSubmit(resolvedAddress) },
                 enabled = address.isNotBlank() && fieldError == null && !busy && httpAccepted,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .focusRequester(submitFocus)
+                    .tvFocusRing(),
             ) {
                 if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 else Text(stringResource(R.string.cw_find_hermes))
@@ -2118,10 +2156,27 @@ private fun DashboardFoundStep(
         )
         error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onBack, enabled = !saving, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+            OutlinedButton(
+                onClick = onBack,
+                enabled = !saving,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .tvFocusRing(),
+            ) {
                 Text(stringResource(R.string.cw_choose_another))
             }
-            Button(onClick = onConnect, enabled = !saving, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+            Button(
+                onClick = onConnect,
+                enabled = !saving,
+                // TV: the found gateway's primary action gets focus directly,
+                // so OK on the remote connects without hunting for the button.
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .tvAutoFocus(Unit)
+                    .tvFocusRing(),
+            ) {
                 if (saving) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 else Text(if (result.signInRequired) stringResource(R.string.cw_sign_in_to_hermes) else stringResource(R.string.cw_connect_button))
             }
@@ -2270,6 +2325,7 @@ private fun RelayChoiceStep(
             subtitle = stringResource(R.string.cw_relay_pair_qr_desc),
             onClick = onPickScan,
             isPrimary = true,
+            modifier = Modifier.tvAutoFocus(Unit),
         )
         MethodTile(
             icon = Icons.Filled.Keyboard,
@@ -2356,6 +2412,7 @@ private fun MethodStep(
             subtitle = stringResource(R.string.cw_method_hermes_subtitle),
             onClick = onPickStandard,
             isPrimary = true,
+            modifier = Modifier.tvAutoFocus(Unit),
         )
 
         HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
@@ -2418,10 +2475,12 @@ private fun MethodTile(
     onClick: () -> Unit,
     isPrimary: Boolean = false,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .tvFocusRing()
             .clickable(enabled = enabled, onClick = onClick),
         colors = CardDefaults.cardColors(
             containerColor = if (isPrimary) {
@@ -2622,7 +2681,10 @@ private fun StandardEntryStep(
                 imeAction = ImeAction.Next,
                 autoCorrectEnabled = false,
             ),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .tvAutoFocus(Unit)
+                .tvFocusRing(),
         )
 
         OutlinedButton(
@@ -2760,7 +2822,9 @@ private fun StandardEntryStep(
             keyboardActions = KeyboardActions(
                 onGo = { if (canSubmit) onSubmit() },
             ),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .tvFocusRing(),
         )
 
         // Remote access is part of the main form, not Advanced: the one URL
@@ -2918,14 +2982,18 @@ private fun StandardEntryStep(
             OutlinedButton(
                 onClick = onBack,
                 enabled = !isConnecting,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .tvFocusRing(),
             ) {
                 Text(stringResource(R.string.cw_back))
             }
             Button(
                 onClick = onSubmit,
                 enabled = canSubmit,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .tvFocusRing(),
             ) {
                 if (isConnecting) {
                     CircularProgressIndicator(
@@ -3110,6 +3178,7 @@ private fun LanDiscoveryResultRow(
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .tvFocusRing()
             .clickable(onClick = onUse),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface,
@@ -3187,6 +3256,11 @@ private fun ManualEntryStep(
         relayUrl.isNotBlank() && (!requireApi || apiUrl.isNotBlank()) &&
         apiError == null && relayError == null
 
+    // TV: D-pad down walks the form top-to-bottom and lands on the pair
+    // button instead of depending on default focus-search order.
+    val firstFieldFocus = remember { FocusRequester() }
+    val submitFocus = remember { FocusRequester() }
+
     Column(
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxWidth(),
@@ -3212,7 +3286,11 @@ private fun ManualEntryStep(
                 supportingText = {
                     Text(apiError ?: stringResource(R.string.cw_api_url_field_supporting))
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(firstFieldFocus)
+                    .tvAutoFocus(Unit)
+                    .tvFocusRing(),
             )
         }
 
@@ -3226,7 +3304,10 @@ private fun ManualEntryStep(
             supportingText = {
                 Text(relayError ?: stringResource(R.string.cw_relay_url_supporting))
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (!requireApi) Modifier.focusRequester(firstFieldFocus).tvAutoFocus(Unit) else Modifier)
+                .tvFocusRing(),
         )
 
         OutlinedTextField(
@@ -3245,7 +3326,10 @@ private fun ManualEntryStep(
             keyboardActions = KeyboardActions(
                 onGo = { if (canSubmit) onSubmit() },
             ),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusProperties { down = submitFocus }
+                .tvFocusRing(),
         )
 
         Row(
@@ -3254,14 +3338,19 @@ private fun ManualEntryStep(
         ) {
             OutlinedButton(
                 onClick = onBack,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .tvFocusRing(),
             ) {
                 Text(stringResource(R.string.cw_back))
             }
             Button(
                 onClick = onSubmit,
                 enabled = canSubmit,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(submitFocus)
+                    .tvFocusRing(),
             ) {
                 Text(stringResource(R.string.cw_pair_button))
             }

@@ -83,6 +83,7 @@ import com.hermesandroid.relay.R
 import com.hermesandroid.relay.permissions.AppPermissionStatusProbe
 import com.hermesandroid.relay.ui.components.ConnectionWizard
 import com.hermesandroid.relay.ui.theme.HermesRelayTheme
+import com.hermesandroid.relay.ui.tv.tvFocusRing
 import com.hermesandroid.relay.viewmodel.ConnectionViewModel
 import kotlinx.coroutines.launch
 
@@ -365,6 +366,7 @@ private fun GradientOnboardingButton(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
+            .tvFocusRing()
             .clickable(onClick = onClick),
         color = Color.Transparent,
         shape = RoundedCornerShape(14.dp),

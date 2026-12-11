@@ -23,10 +23,16 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- TV form factor: sideloading onto Android TV / boxes is a supported
+         target, so the app must not be filtered out for lacking a touchscreen
+         and must appear in leanback launchers. Neither feature is required. -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
 
     <application
         android:name=".HermesRelayApp"
         android:allowBackup="true"
+        android:banner="@drawable/tv_banner"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -47,6 +53,10 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <!-- TV launchers (leanback home screens) only list activities
+                     with this category. Same MAIN entry point, no TV-specific
+                     activity — the in-app wizard handles D-pad input. -->
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
             <!-- User-mediated sharesheet handoff. Shared text and files open in
                  a fresh reviewable Chat draft; external intents never send. -->
