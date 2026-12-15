@@ -426,7 +426,7 @@ class GatewayChatClient(
      * `prompt.submit` must carry a `submission_id`: the Hermes 1.0 gateway refuses a bare submit with
      * `invalid_params`, while the older in-process contract forbids the key, so it is only sent to these.
      */
-    private val gatewayOwnedLiveSessions = ConcurrentHashMap.newKeySet<String>()
+    private val gatewayOwnedLiveSessions = ConcurrentHashMap<String, Pair<CompletableDeferred<Unit>, String?>>()
     private val sessionReadyWaiters = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
     private val sessionReadyFailures = ConcurrentHashMap<String, String>()
     private val _preparingSessionId = MutableStateFlow<String?>(null)
@@ -811,7 +811,7 @@ class GatewayChatClient(
                         val submitSessionId = liveSessionId ?: error("no live session")
                         put("session_id", submitSessionId)
                         put("text", submittedText)
-                        if (submitSessionId in gatewayOwnedLiveSessions) {
+                        if (gatewayOwnedLiveSessions[submitSessionId] == (readySignal to currentSessionProfile())) {
                             put("submission_id", submissionId)
                         }
                         if (truncateBeforeUserOrdinal != null || truncateBeforeRowId != null) {
@@ -1384,6 +1384,7 @@ class GatewayChatClient(
                 if (liveSessionId != null || storedSessionId != null) {
                     throw GatewayPreflightException("draft session state changed before model selection")
                 }
+                val connection = readySignal
                 val created = rpc(
                     "session.create",
                     buildJsonObject {
@@ -1407,6 +1408,7 @@ class GatewayChatClient(
                 liveSessionId = live
                 storedSessionId = stored
                 liveSessionProfile = requestedProfile
+                confirmGatewayOwnedSession(created, live, requestedProfile, connection)
                 if (cancelledTurnDrain?.storedSessionId != stored) cancelledTurnDrain = null
                 stored
             }
@@ -1437,8 +1439,10 @@ class GatewayChatClient(
                 throw GatewayRpcException("a gateway turn is already attached")
             }
             ensureConnected()
+            val connection = readySignal
 
             var response: JsonObject? = null
+            var activatedLiveId: String? = null
             var boundTurn: GatewayTurn? = null
             var claimedBackground: BackgroundTurn? = null
 
@@ -1471,6 +1475,7 @@ class GatewayChatClient(
                     },
                 )
                 response = activated.getOrNull()
+                if (response != null) activatedLiveId = preferredLiveId
                 if (response == null) {
                     if (activeTurn === boundTurn) activeTurn = null
                     boundTurn.discardDeferredEvents()
@@ -1547,6 +1552,9 @@ class GatewayChatClient(
             storedSessionId = storedId
             liveSessionProfile = requestedProfile
             updateCancelledDrainLiveSession(storedId, recoveredLiveId)
+            if (activatedLiveId == null || activatedLiveId == recoveredLiveId) {
+                confirmGatewayOwnedSession(response, recoveredLiveId, requestedProfile, connection)
+            }
             applySessionResultInfo(response)
 
             val inflight = (response["inflight"] as? JsonObject)?.let { value ->
@@ -3547,6 +3555,7 @@ class GatewayChatClient(
             storedSessionId == storedId &&
             liveSessionProfile == requestedProfile
         ) return
+        val connection = readySignal
         val resumed = rpc(
             "session.resume",
             buildJsonObject {
@@ -3573,12 +3582,15 @@ class GatewayChatClient(
         if (
             live != null &&
             activeTurn == null &&
+            currentSessionProfile() == requestedProfile &&
+            connection != null && readySignal === connection &&
             prewarmRequestGeneration.get() == requestGeneration
         ) {
             liveSessionId = live
             storedSessionId = storedId
             liveSessionProfile = requestedProfile
             updateCancelledDrainLiveSession(storedId, live)
+            confirmGatewayOwnedSession(result, live, requestedProfile, connection)
             // Paint the session's real model/provider/effort/etc NOW from the
             // resume result's embedded `info` (same shape session.info carries),
             // so a reopened session shows its ACTUAL model immediately instead of
@@ -3681,6 +3693,26 @@ class GatewayChatClient(
         _serverProject.value = null
         _serverTools.value = null
         (result["info"] as? JsonObject)?.let { applySessionInfo(it) }
+    }
+
+    /** A canonical result grants authority only to its exact session and socket profile. */
+    private fun confirmGatewayOwnedSession(
+        result: JsonObject,
+        liveId: String,
+        profile: String?,
+        connection: CompletableDeferred<Unit>?,
+    ) {
+        if (connection != null && readySignal === connection && currentSessionProfile() == profile &&
+            liveSessionProfile == profile && liveSessionId == liveId &&
+            result.stringField("session_id") == liveId
+        ) {
+            if (result.containsKey("authority_epoch")) {
+                gatewayOwnedLiveSessions[liveId] = connection to profile
+                lazyLiveSessions.remove(liveId)
+            } else {
+                gatewayOwnedLiveSessions.remove(liveId, connection to profile)
+            }
+        }
     }
 
     /**
@@ -3797,6 +3829,7 @@ class GatewayChatClient(
         turn: GatewayTurn,
     ) {
         val requestedProfile = currentSessionProfile()
+        val connection = readySignal
         if (requestedStoredId != null && requestedStoredId != storedSessionId) {
             cancelledTurnDrain = null
             settledTurnDrain = null
@@ -3838,6 +3871,7 @@ class GatewayChatClient(
                 storedSessionId = requestedStoredId
                 liveSessionProfile = requestedProfile
                 updateCancelledDrainLiveSession(requestedStoredId, live)
+                confirmGatewayOwnedSession(result, live, requestedProfile, connection)
                 applySessionResultInfo(result)
                 awaitSessionReadyIfRequired(live, result)
                 return
@@ -3885,6 +3919,7 @@ class GatewayChatClient(
         liveSessionId = live
         storedSessionId = stored
         liveSessionProfile = requestedProfile
+        confirmGatewayOwnedSession(created, live, requestedProfile, connection)
         if (cancelledTurnDrain?.storedSessionId != stored) cancelledTurnDrain = null
         if (settledTurnDrain?.storedSessionId != stored) settledTurnDrain = null
         turn.callbacks.onSessionId(stored)
@@ -3907,7 +3942,6 @@ class GatewayChatClient(
         // admission queue holds prompt.submit until the agent exists. Waiting here would strand the first
         // send for the whole readiness timeout, so submit straight away.
         if (sessionResult?.containsKey("authority_epoch") == true) {
-            gatewayOwnedLiveSessions += liveId
             lazyLiveSessions.remove(liveId)
             return
         }
@@ -4755,6 +4789,11 @@ class GatewayChatClient(
                             liveSessionId != preservedLiveId -> false
                         activated.isSuccess -> {
                             activated.getOrNull()?.let { result ->
+                                if (result.stringField("session_id") == preservedLiveId &&
+                                    runCatching { requireConfirmedSessionProfile(result, liveSessionProfile) }.isSuccess
+                                ) {
+                                    confirmGatewayOwnedSession(result, preservedLiveId, liveSessionProfile, ready)
+                                }
                                 // The start frame may have been lost on the old
                                 // socket. Exact running recovery is equivalent
                                 // proof of activity; Idle alone is not. A queued
