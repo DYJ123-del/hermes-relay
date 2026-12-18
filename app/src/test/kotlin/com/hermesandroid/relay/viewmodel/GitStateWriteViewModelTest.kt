@@ -228,6 +228,14 @@ class GitStateWriteViewModelTest {
         // Drain the two refreshDetail reads (status + branches) so the next
         // takeRequest() sees only the pull POST.
         repeat(2) { server.takeRequest() }
+        // Mutation Success is published before refreshDetail finishes, and
+        // runMutation rejects a new mutation while that job is still active.
+        // Wait for the refreshed detail (staged=0 in the success payload) so
+        // pull() never races the fetch job.
+        withTimeout(5_000) {
+            vm.detail.filterIsInstance<GitRepoDetailState.Ready>()
+                .first { it.status.counts.staged == 0 }
+        }
 
         enqueuePostSuccess("xyz")
         vm.pull("origin", "main")
