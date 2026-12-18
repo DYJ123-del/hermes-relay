@@ -393,8 +393,18 @@ class ProfileControllerLockTest {
         controller.refreshDashboardProfiles()
 
         assertEquals("pinned", awaitFlow(controller.effectiveSessionProfileName) { it == "pinned" })
-        assertEquals(pinned, awaitFlow(controller.effectiveDisplayProfile) { it?.name == "pinned" })
-        assertEquals(pinned, awaitFlow(controller.serverDefaultDisplayProfile) { it?.name == "pinned" })
+        // The scope refresh and the profile roster run as independent
+        // coroutines: the scope can land first and emit the loading placeholder
+        // (Profile(name="pinned", model="")). Await the hydrated body, not just
+        // the name, or the assertion races the roster.
+        assertEquals(
+            pinned,
+            awaitFlow(controller.effectiveDisplayProfile) { it?.name == "pinned" && it.model == "pinned-model" },
+        )
+        assertEquals(
+            pinned,
+            awaitFlow(controller.serverDefaultDisplayProfile) { it?.name == "pinned" && it.model == "pinned-model" },
+        )
         assertEquals("default", controller.serverDefaultProfileScope.value?.current)
         assertTrue(awaitFlow(controller.selectionSettled) { it })
         runBlocking { controller.listProfileScopedSessions()?.getOrThrow() }
