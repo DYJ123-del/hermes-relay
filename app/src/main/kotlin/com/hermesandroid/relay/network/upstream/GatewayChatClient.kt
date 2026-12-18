@@ -453,6 +453,15 @@ class GatewayChatClient(
     private var liveSessionProfile: String? = null
 
     /**
+     * The running claim's `execution_generation` (Hermes 1.0 canonical gateway).
+     * `session.interrupt` / `session.redirect` / `session.steer` are fenced on
+     * it: omitting it refuses with 4001 `stale_generation` / `invalid_params`.
+     * Kept fresh from session.resume/create results and `session.info` events.
+     */
+    @Volatile
+    private var liveExecutionGeneration: Int? = null
+
+    /**
      * Supplies the profile to bind each `session.create` / `session.resume` to —
      * the upstream `tui_gateway` opens that profile's HERMES_HOME/db and builds
      * the agent (its model, SOUL, personality, skills) from it. Sessions are
@@ -1701,6 +1710,7 @@ class GatewayChatClient(
         val params = buildJsonObject {
             put("session_id", sid)
             put("text", text)
+            liveExecutionGeneration?.let { put("execution_generation", it) }
         }
         val redirect = rpc("session.redirect", params)
         val result = if (redirect.isLegacyRedirectUnsupported()) {
@@ -3621,6 +3631,7 @@ class GatewayChatClient(
      * session can paint its real model up front rather than waiting for a turn.
      */
     private fun applySessionInfo(info: JsonObject) {
+        (info["execution_generation"] as? JsonPrimitive)?.intOrNull?.let { liveExecutionGeneration = it }
         val contract = (info["desktop_contract"] as? JsonPrimitive)?.intOrNull
         if (contract != null && contract < 3) {
             _approvalModeCapability.value = GatewayApprovalModeCapability.Unsupported
@@ -3705,6 +3716,7 @@ class GatewayChatClient(
     private fun applySessionResultInfo(result: JsonObject) {
         _serverProject.value = null
         _serverTools.value = null
+        (result["execution_generation"] as? JsonPrimitive)?.intOrNull?.let { liveExecutionGeneration = it }
         (result["info"] as? JsonObject)?.let { applySessionInfo(it) }
     }
 
@@ -5508,7 +5520,11 @@ class GatewayChatClient(
             scope.launch {
                 // Best-effort: unblocks the server (also releases blocked
                 // interactive asks). Failure is fine — socket may be gone.
-                rpc("session.interrupt", buildJsonObject { put("session_id", sid) })
+                val params = buildJsonObject {
+                    put("session_id", sid)
+                    liveExecutionGeneration?.let { put("execution_generation", it) }
+                }
+                rpc("session.interrupt", params)
             }
         }
     }

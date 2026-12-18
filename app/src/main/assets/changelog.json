@@ -2,6 +2,37 @@
  "schema": 3,
  "versions": [
   {
+   "version": "1.19.8",
+   "title": "Stop stops and mid-turn input reaches the turn",
+   "date": "2026-12-18",
+   "summary": "On Hermes 1.0 (Webapp 9120) gateways the app now sends the running turn's execution_generation with Stop, steer and redirect, and a typed /stop runs the same interrupt as the Stop button.",
+   "changes": [
+    {
+     "id": "stop-generation",
+     "kind": "fixed",
+     "title": "Stop interrupts the running turn on 9120",
+     "summary": "Hermes 1.0 gateways fence session.interrupt on the running turn's execution_generation; the app omitted it, so Stop failed with stale_generation and the turn kept running. The app now tracks execution_generation from session events and sends it.",
+     "highlight": true
+    },
+    {
+     "id": "typed-stop-interrupt",
+     "kind": "fixed",
+     "title": "Typed /stop actually stops",
+     "summary": "A /stop typed while a turn was running was queued as a mid-turn message and never interrupted. It now runs the client's interrupt path, like the Stop button."
+    },
+    {
+     "id": "midturn-redirect-generation",
+     "kind": "fixed",
+     "title": "Mid-turn messages reach the run again",
+     "summary": "session.redirect and session.steer refused requests without execution_generation (invalid_params), so text sent during a turn silently queued until the turn ended — which never happened on a long run. They now carry the generation."
+    }
+   ],
+   "compatibility": [
+    "Applies to Hermes 1.0+ Webapp gateways (port 9120); older gateways keep previous behavior.",
+    "No settings change is needed."
+   ]
+  },
+  {
    "version": "1.19.7",
    "title": "Sends survive a reconnect",
    "date": "2026-12-18",

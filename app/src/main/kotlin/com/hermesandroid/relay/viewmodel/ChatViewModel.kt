@@ -6648,6 +6648,19 @@ class ChatViewModel : ViewModel() {
         // row remains in history; only the composer-attached notice retires.
         dismissChatFailure()
 
+        // `/stop` is not a canonical-gateway slash command: `slash.exec` refuses
+        // it (4001 unsupported_command), and while a turn runs a typed /stop
+        // would fall into the mid-turn steer/queue path and never interrupt.
+        // Route it to the same client-side interrupt the Stop button uses.
+        if (streamingEndpoint == "gateway" && text.trim().equals("/stop", ignoreCase = true)) {
+            if (activeStream != null || handler.isStreaming.value) {
+                cancelStream()
+            } else {
+                handler.addSystemNotice("No turn is running.")
+            }
+            return
+        }
+
         // Server slash commands (gateway transport only) execute via
         // slash.exec / command.dispatch instead of becoming a prompt.
         if (activeStream == null && maybeHandleServerSlashCommand(text.trim())) return
