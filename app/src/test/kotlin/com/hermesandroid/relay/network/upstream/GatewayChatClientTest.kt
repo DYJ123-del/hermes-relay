@@ -2927,8 +2927,15 @@ class GatewayChatClientTest {
     }
 
     @Test
-    fun `mid-turn activate method-not-found keeps legacy socket recovery`() {
+    fun `mid-turn activate method-not-found resumes the stored session`() {
+        // [LOCALPATCH-APP] 1.19.7: a canonical gateway (Webapp 9120) has no
+        // session.activate, and its live sessions are per-connection
+        // subscriptions — a bare reconnected socket gets no tail and the NEXT
+        // prompt.submit is refused with 4001 permission_denied
+        // field=subscription. The rejoin must re-pay session.resume on the
+        // durable id and keep the tail flowing.
         harness.methodNotFound += "session.activate"
+        harness.resumeLiveSessionIds["20260612_120000_abc123"] = "live-1"
         val r = Recorder()
         client.sendTurn(null, "hello", null, r.callbacks) { r.preflightFailures += it }
         val ws1 = harness.awaitServerSocket()
@@ -2938,6 +2945,34 @@ class GatewayChatClientTest {
         ws1.close(1011, "radio roam")
         val ws2 = harness.awaitServerSocket()
         harness.awaitRpc("session.activate")
+        val resume = harness.awaitRpc("session.resume")
+        assertEquals("20260612_120000_abc123", (resume["session_id"] as? JsonPrimitive)?.contentOrNull)
+        ws2.send(
+            harness.eventFrame("message.complete", buildJsonObject { put("text", "resumed tail") }, "live-1"),
+        )
+
+        assertTrue(r.completeLatch.await(10, TimeUnit.SECONDS))
+        assertTrue(r.errors.isEmpty())
+        assertTrue(r.preflightFailures.isEmpty())
+    }
+
+    @Test
+    fun `mid-turn resume failure falls back to legacy socket recovery`() {
+        // Even the resume fallback can fail (durable row gone, profile drift):
+        // the rejoin must degrade to the legacy bare-socket behavior instead of
+        // abandoning the turn outright.
+        harness.methodNotFound += "session.activate"
+        harness.resumeFails = true
+        val r = Recorder()
+        client.sendTurn(null, "hello", null, r.callbacks) { r.preflightFailures += it }
+        val ws1 = harness.awaitServerSocket()
+        harness.awaitRpc("prompt.submit")
+
+        harness.rpcLog.clear()
+        ws1.close(1011, "radio roam")
+        val ws2 = harness.awaitServerSocket()
+        harness.awaitRpc("session.activate")
+        harness.awaitRpc("session.resume")
         ws2.send(
             harness.eventFrame("message.complete", buildJsonObject { put("text", "legacy") }, "live-1"),
         )
@@ -2945,7 +2980,6 @@ class GatewayChatClientTest {
         assertTrue(r.completeLatch.await(10, TimeUnit.SECONDS))
         assertTrue(r.errors.isEmpty())
         assertTrue(r.preflightFailures.isEmpty())
-        assertTrue(harness.rpcLog.none { it.first == "session.resume" })
     }
 
     @Test
@@ -3507,6 +3541,61 @@ class GatewayChatClientTest {
         assertTrue(r.submitRejections.isEmpty())
         assertTrue(r.resumeFailures.isEmpty())
         assertTrue(r.errors.isEmpty())
+    }
+
+    @Test
+    fun `sendTurn recovers an un-resumed subscription and resubmits`() = runBlocking {
+        // [LOCALPATCH-APP] 1.19.7: a canonical gateway (Webapp 9120) holds the
+        // session but THIS connection never paid session.resume (a mid-turn
+        // rejoin fell back to a bare socket). prompt.submit is refused once
+        // with 4001 permission_denied data{field=subscription, detail=resume
+        // required}. The client must resume the stored id on this connection
+        // and resubmit instead of dead-ending every retry.
+        assertEquals("live-resumed", client.ensureLiveSession("stored-9").getOrThrow())
+        harness.rpcLog.clear()
+        harness.oneShotErrors["prompt.submit"] = buildJsonObject {
+            put("code", 4001)
+            put("message", "permission_denied")
+            put(
+                "data",
+                buildJsonObject {
+                    put("field", "subscription")
+                    put("detail", "resume required")
+                },
+            )
+        }
+        val r = Recorder()
+        client.sendTurn("stored-9", "hello again", null, r.callbacks) { r.preflightFailures += it }
+
+        val submits = harness.awaitRpcCount("prompt.submit", 2)
+        assertEquals(
+            listOf("live-resumed", "live-resumed"),
+            submits.map { (it["session_id"] as? JsonPrimitive)?.contentOrNull },
+        )
+        harness.awaitRpcCount("session.resume", 1)
+        assertTrue(r.preflightFailures.isEmpty())
+        assertTrue(r.submitRejections.isEmpty())
+        assertTrue(r.resumeFailures.isEmpty())
+        assertTrue(r.errors.isEmpty())
+    }
+
+    @Test
+    fun `other 4001 permission_denied refusals are not treated as resume-required`() = runBlocking {
+        // Only the subscription refusal is resume-healable; a capability
+        // refusal (no data.field=subscription) must surface as a rejection,
+        // not trigger a resume loop.
+        assertEquals("live-resumed", client.ensureLiveSession("stored-9").getOrThrow())
+        harness.rpcLog.clear()
+        harness.oneShotErrors["prompt.submit"] = buildJsonObject {
+            put("code", 4001)
+            put("message", "permission_denied")
+        }
+        val r = Recorder()
+        client.sendTurn("stored-9", "hello again", null, r.callbacks) { r.preflightFailures += it }
+
+        harness.awaitRpc("prompt.submit")
+        assertTrue(harness.rpcLog.none { it.first == "session.resume" })
+        awaitCondition { r.preflightFailures.isNotEmpty() || r.submitRejections.isNotEmpty() }
     }
 
     @Test

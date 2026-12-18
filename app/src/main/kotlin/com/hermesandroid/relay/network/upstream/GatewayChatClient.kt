@@ -852,14 +852,18 @@ class GatewayChatClient(
                     // invalidate, resume-or-create once, and resubmit instead
                     // of dead-ending the turn behind a stale id that every
                     // manual retry would reuse too.
+                    // 4001 permission_denied field=subscription ("resume
+                    // required"): the session is alive but this connection
+                    // never subscribed to it (canonical gateway, bare-socket
+                    // mid-turn rejoin) — same resume-and-resubmit recovery.
                     val submitError = submitted.exceptionOrNull()
-                    if (submitError.isReapedLiveSession() &&
+                    if ((submitError.isReapedLiveSession() || submitError.isSubscriptionResumeRequired()) &&
                         ensureLiveSession(storedSessionId, invalidateCurrent = true).isSuccess
                     ) {
                         Log.i(
                             TAG,
-                            "prompt.submit hit a reaped runtime — resumed and resubmitting " +
-                                "(session=$storedSessionId)",
+                            "prompt.submit hit a ${if (submitError.isReapedLiveSession()) "reaped runtime" else "un-resumed subscription"} — " +
+                                "resumed and resubmitting (session=$storedSessionId)",
                         )
                         submitted = submitPromptOnce()
                     }
@@ -4140,7 +4144,9 @@ class GatewayChatClient(
             if (error != null) {
                 val message = error.stringField("message") ?: "gateway rpc error"
                 val code = (error["code"] as? JsonPrimitive)?.intOrNull
-                pending.completeExceptionally(GatewayRpcException(message, code))
+                pending.completeExceptionally(
+                    GatewayRpcException(message, code, error["data"] as? JsonObject),
+                )
             } else {
                 val result = frame["result"] as? JsonObject ?: JsonObject(emptyMap())
                 // Capture on the reader thread. A coroutine may consume this snapshot only after
@@ -4737,9 +4743,12 @@ class GatewayChatClient(
      * Current upstream detaches a live session from a closed WebSocket; a new
      * socket receives no tail until `session.activate` attaches that exact live
      * id. Older gateways do not expose the method, so method-not-found alone
-     * retains the legacy bare-socket behavior. We never call `session.resume`
-     * here: resuming a durable id can create a different live runtime and
-     * orphan the turn already executing server-side.
+     * retains the legacy bare-socket behavior — EXCEPT on a canonical gateway
+     * (Webapp 9120): its live sessions are per-connection subscriptions, so
+     * method-not-found falls back to `session.resume` on the durable id
+     * ([LOCALPATCH-APP] 1.19.7) instead. A resume that returns a different live
+     * id is still accepted there: the bare-socket alternative received no
+     * events at all, so the re-subscribed id is strictly better.
      *
      * Retries with backoff for up to [midTurnRejoinWindowMs] so a multi-second
      * radio blip doesn't abandon the turn. Events emitted while the socket was
@@ -4749,6 +4758,9 @@ class GatewayChatClient(
     private suspend fun attemptMidTurnRejoin(turn: GatewayTurn, preservedLiveId: String?) {
         val deadline = System.currentTimeMillis() + midTurnRejoinWindowMs
         var backoffMs = 500L
+        // The live id a canonical gateway's session.resume re-subscribed mid-turn
+        // (Webapp 9120 has no session.activate); null = no resume was paid this rejoin.
+        var rejoinResumedLiveId: String? = null
         while (!turn.ended && System.currentTimeMillis() < deadline) {
             val reconnected = try {
                 connectMutex.withLock {
@@ -4822,12 +4834,79 @@ class GatewayChatClient(
                             true
                         }
                         activated.exceptionOrNull().isMethodNotFound() -> {
-                            Log.i(
-                                TAG,
-                                "session.activate unsupported during mid-turn rejoin — " +
-                                    "using legacy socket recovery",
-                            )
-                            true
+                            // [LOCALPATCH-APP] 1.19.7: a canonical gateway (Webapp 9120)
+                            // has no session.activate, and its live sessions are
+                            // PER-CONNECTION subscriptions: a bare reconnected socket
+                            // receives no turn tail and the next prompt.submit is
+                            // refused with 4001 permission_denied field=subscription
+                            // ("resume required"). Re-pay session.resume on the durable
+                            // id so the new connection re-subscribes to the still-
+                            // running turn. Old gateways without resume keep the
+                            // legacy bare-socket behavior.
+                            val stored = storedSessionId
+                            if (stored.isNullOrBlank()) {
+                                Log.i(
+                                    TAG,
+                                    "session.activate unsupported during mid-turn rejoin — " +
+                                        "no stored id, using legacy socket recovery",
+                                )
+                                true
+                            } else {
+                                val resumed = rpc(
+                                    "session.resume",
+                                    buildJsonObject {
+                                        put("session_id", stored)
+                                        put("cols", DEFAULT_COLS)
+                                        put("source", sessionSource)
+                                        put("omit_messages", true)
+                                        liveSessionProfile?.let { put("profile", it) }
+                                    },
+                                    expectedConnection = ready,
+                                    expectedSocket = socket,
+                                )
+                                val resumedResult = resumed.getOrNull()
+                                val resumedLive = resumedResult?.stringField("session_id")
+                                when {
+                                    readySignal !== ready || webSocket !== socket || activeTurn !== turn -> false
+                                    resumedLive != null &&
+                                        runCatching {
+                                            requireConfirmedSessionProfile(resumedResult!!, liveSessionProfile)
+                                        }.isSuccess -> {
+                                        liveSessionId = resumedLive
+                                        rejoinResumedLiveId = resumedLive
+                                        // Register gateway ownership for whatever live id the
+                                        // resume returned — a checkpoint that misses this sends
+                                        // the NEXT submit without submission_id (invalid_params).
+                                        confirmGatewayOwnedSession(
+                                            resumedResult, resumedLive, liveSessionProfile, ready,
+                                        )
+                                        if (resumedLive == preservedLiveId) {
+                                            turn.restorePendingClarify(resumedResult)
+                                            replayServerRequests(resumedResult)
+                                            turn.settleFromAuthoritativeSessionState(
+                                                running = resumedResult.booleanField("running"),
+                                                source = "session.resume",
+                                            )
+                                        }
+                                        applySessionResultInfo(resumedResult)
+                                        Log.i(
+                                            TAG,
+                                            "session.activate unsupported during mid-turn rejoin — " +
+                                                "resumed session $stored (live=$resumedLive), awaiting tail",
+                                        )
+                                        true
+                                    }
+                                    else -> {
+                                        Log.i(
+                                            TAG,
+                                            "session.activate unsupported during mid-turn rejoin; " +
+                                                "resume failed (${resumed.exceptionOrNull()?.message}) — " +
+                                                "using legacy socket recovery",
+                                        )
+                                        true
+                                    }
+                                }
+                            }
                         }
                         else -> {
                             Log.d(
@@ -4846,12 +4925,13 @@ class GatewayChatClient(
             if (turn.ended) break
             if (reconnected) {
                 // Keep the in-flight session id so the running turn's events
-                // (tagged with the OLD id) keep matching. No session.resume.
-                if (preservedLiveId != null) liveSessionId = preservedLiveId
+                // (tagged with the OLD id) keep matching. A canonical gateway's
+                // re-subscribed live id (session.resume) wins when present.
+                liveSessionId = rejoinResumedLiveId ?: preservedLiveId
                 Log.i(
                     TAG,
                     "Gateway socket rejoined mid-turn (session=$storedSessionId) — " +
-                        "rebound live session, awaiting tail",
+                        "rebound live session${if (rejoinResumedLiveId != null) " (resumed)" else ""}, awaiting tail",
                 )
                 // A quiet tail is checked through read-only state. Route changes
                 // do not shorten a healthy turn's lifetime.
@@ -5669,7 +5749,11 @@ internal fun isSessionGone(error: Throwable?): Boolean =
     error is GatewayRpcException && error.code == 4001 && error.message == "not_found"
 
 /** [code] is the JSON-RPC error code when the failure came from the server (e.g. 4018, -32601). */
-internal class GatewayRpcException(message: String, val code: Int? = null) : Exception(message)
+internal class GatewayRpcException(
+    message: String,
+    val code: Int? = null,
+    val data: JsonObject? = null,
+) : Exception(message)
 
 private const val JSONRPC_METHOD_NOT_FOUND = -32601
 private const val ATTACH_IMAGE_MAX_BYTES = 25L * 1024L * 1024L
@@ -6012,6 +6096,21 @@ private fun Throwable?.isReapedLiveSession(): Boolean {
     val message = rpcError.message.orEmpty()
     return message.contains("session not found", ignoreCase = true) ||
         message.contains("not in memory", ignoreCase = true)
+}
+
+/**
+ * 4001 `permission_denied` with `data {field=subscription, detail="resume required"}`: a
+ * canonical gateway (Webapp 9120) holds the session, but THIS WebSocket connection never
+ * paid `session.resume` — its live sessions are per-connection subscriptions (a mid-turn
+ * rejoin fell back to a bare socket, or a reconnect raced the submit). The session is not
+ * gone; same recovery as a reaped runtime: invalidate, resume the stored id on this
+ * connection, resubmit once.
+ */
+private fun Throwable?.isSubscriptionResumeRequired(): Boolean {
+    val rpcError = this as? GatewayRpcException ?: return false
+    if (rpcError.code != 4001) return false
+    if (rpcError.message != "permission_denied") return false
+    return rpcError.data?.stringField("field") == "subscription"
 }
 
 private fun Throwable?.isApprovalModeUnsupported(): Boolean {

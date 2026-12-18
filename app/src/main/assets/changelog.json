@@ -2,6 +2,31 @@
  "schema": 3,
  "versions": [
   {
+   "version": "1.19.7",
+   "title": "Sends survive a reconnect",
+   "date": "2026-12-18",
+   "summary": "After a network hiccup mid-reply on a Hermes 1.0 gateway, the app now re-subscribes to the running conversation instead of failing every later send with a permission_denied error.",
+   "changes": [
+    {
+     "id": "midturn-rejoin-resume",
+     "kind": "fixed",
+     "title": "Reconnect mid-reply keeps the answer coming",
+     "summary": "When the connection dropped while Hermes was replying, the app reconnected but stopped listening on Webapp (9120) gateways, and every later send failed with permission_denied. The reconnect now re-subscribes to the same conversation, so the running reply keeps streaming and the next send works.",
+     "highlight": true
+    },
+    {
+     "id": "resume-required-resubmit",
+     "kind": "fixed",
+     "title": "A refused send recovers itself",
+     "summary": "If a send is ever refused because this connection never re-subscribed to the conversation, the app now re-subscribes and retries the send once automatically instead of showing a send failure on every retry."
+    }
+   ],
+   "compatibility": [
+    "Applies to Hermes 1.0+ Webapp gateways (port 9120); older gateways keep the previous reconnect behavior.",
+    "No settings change is needed."
+   ]
+  },
+  {
    "version": "1.19.6",
    "title": "Ready for Hermes 1.0 gateways",
    "date": "2026-12-18",
