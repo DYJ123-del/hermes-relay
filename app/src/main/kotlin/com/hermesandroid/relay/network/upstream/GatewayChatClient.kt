@@ -4868,10 +4868,25 @@ class GatewayChatClient(
                                 val resumedLive = resumedResult?.stringField("session_id")
                                 when {
                                     readySignal !== ready || webSocket !== socket || activeTurn !== turn -> false
-                                    resumedLive != null &&
-                                        runCatching {
+                                    resumedLive != null -> {
+                                        val profileConfirmed = runCatching {
                                             requireConfirmedSessionProfile(resumedResult!!, liveSessionProfile)
-                                        }.isSuccess -> {
+                                        }.isSuccess
+                                        if (!profileConfirmed) {
+                                            // H1 (review): a durable id that resolves into another
+                                            // profile must never be bound to this turn — the cold
+                                            // path hard-fails here too. Drop the binding and fail
+                                            // the turn; the next send re-resumes via ensureSession
+                                            // with the current profile.
+                                            liveSessionId = null
+                                            Log.w(
+                                                TAG,
+                                                "mid-turn resume answered a different profile — binding dropped",
+                                            )
+                                            if (activeTurn === turn) activeTurn = null
+                                            turn.failFromTransport("Resumed session belongs to a different profile")
+                                            return
+                                        }
                                         liveSessionId = resumedLive
                                         rejoinResumedLiveId = resumedLive
                                         // Register gateway ownership for whatever live id the
@@ -4880,14 +4895,16 @@ class GatewayChatClient(
                                         confirmGatewayOwnedSession(
                                             resumedResult, resumedLive, liveSessionProfile, ready,
                                         )
-                                        if (resumedLive == preservedLiveId) {
-                                            turn.restorePendingClarify(resumedResult)
-                                            replayServerRequests(resumedResult)
-                                            turn.settleFromAuthoritativeSessionState(
-                                                running = resumedResult.booleanField("running"),
-                                                source = "session.resume",
-                                            )
-                                        }
+                                        // M1 (review): settle is guarded by the turn's own
+                                        // started/server-request state, so it runs for ANY
+                                        // resumed live id — a turn that finished while the
+                                        // socket was down must not hang on the watchdog.
+                                        turn.restorePendingClarify(resumedResult)
+                                        replayServerRequests(resumedResult)
+                                        turn.settleFromAuthoritativeSessionState(
+                                            running = resumedResult.booleanField("running"),
+                                            source = "session.resume",
+                                        )
                                         applySessionResultInfo(resumedResult)
                                         Log.i(
                                             TAG,
@@ -6099,12 +6116,14 @@ private fun Throwable?.isReapedLiveSession(): Boolean {
 }
 
 /**
- * 4001 `permission_denied` with `data {field=subscription, detail="resume required"}`: a
- * canonical gateway (Webapp 9120) holds the session, but THIS WebSocket connection never
- * paid `session.resume` — its live sessions are per-connection subscriptions (a mid-turn
- * rejoin fell back to a bare socket, or a reconnect raced the submit). The session is not
- * gone; same recovery as a reaped runtime: invalidate, resume the stored id on this
- * connection, resubmit once.
+ * 4001 `permission_denied` whose `data.field` is `"subscription"` (the gateway's
+ * SUBSCRIPTION_REQUIRED refusal, data.detail="resume required"): a canonical gateway
+ * (Webapp 9120) holds the session, but THIS WebSocket connection never paid
+ * `session.resume` — its live sessions are per-connection subscriptions (a mid-turn
+ * rejoin may fall back to a bare socket, or a reconnect races the submit). The matcher
+ * keys on `field` only; `detail` is informational and may be reworded upstream. The
+ * session is not gone; same recovery as a reaped runtime: invalidate, resume the stored
+ * id on this connection, resubmit once.
  */
 private fun Throwable?.isSubscriptionResumeRequired(): Boolean {
     val rpcError = this as? GatewayRpcException ?: return false

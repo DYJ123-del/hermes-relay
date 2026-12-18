@@ -3551,6 +3551,9 @@ class GatewayChatClientTest {
         // with 4001 permission_denied data{field=subscription, detail=resume
         // required}. The client must resume the stored id on this connection
         // and resubmit instead of dead-ending every retry.
+        // Hermes 1.0 gateway-owned session: resume answers a canonical snapshot
+        // (authority_epoch) so submits carry submission_id.
+        harness.recoveryAuthorityEpoch = 55
         assertEquals("live-resumed", client.ensureLiveSession("stored-9").getOrThrow())
         harness.rpcLog.clear()
         harness.oneShotErrors["prompt.submit"] = buildJsonObject {
@@ -3572,11 +3575,52 @@ class GatewayChatClientTest {
             listOf("live-resumed", "live-resumed"),
             submits.map { (it["session_id"] as? JsonPrimitive)?.contentOrNull },
         )
+        // Both submits carry one and the same submission_id (the retry dedupes),
+        // and the recovered session is gateway-owned so the resubmit never
+        // repeats the invalid_params class.
+        val submissionIds = submits.map { it["submission_id"]?.jsonPrimitive?.contentOrNull }
+        assertEquals(1, submissionIds.distinct().size)
+        assertFalse(
+            "a gateway-owned session always submits with a submission id",
+            submissionIds.distinct().single().isNullOrBlank(),
+        )
         harness.awaitRpcCount("session.resume", 1)
         assertTrue(r.preflightFailures.isEmpty())
         assertTrue(r.submitRejections.isEmpty())
         assertTrue(r.resumeFailures.isEmpty())
         assertTrue(r.errors.isEmpty())
+    }
+
+    @Test
+    fun `mid-turn activate method-not-found accepts a different resumed live id and settles`() = runBlocking {
+        // M1 (review): the gateway cold-restores the session under a NEW live id
+        // while the socket is down. The turn must still settle on the resume's
+        // authoritative running=false instead of hanging on the watchdog.
+        harness.methodNotFound += "session.activate"
+        harness.recoveryRunning = false
+        val r = Recorder()
+        client.sendTurn(null, "hello", null, r.callbacks) { r.preflightFailures += it }
+        val ws1 = harness.awaitServerSocket()
+        harness.awaitRpc("prompt.submit")
+        ws1.send(harness.eventFrame("message.start", null, "live-1"))
+        ws1.send(
+            harness.eventFrame("message.delta", buildJsonObject { put("text", "partial") }, "live-1"),
+        )
+        awaitCondition { r.textDeltas.contains("partial") }
+
+        harness.rpcLog.clear()
+        ws1.close(1011, "radio roam")
+        harness.awaitServerSocket()
+        harness.awaitRpc("session.activate")
+        val resume = harness.awaitRpc("session.resume")
+        assertEquals("20260612_120000_abc123", (resume["session_id"] as? JsonPrimitive)?.contentOrNull)
+
+        assertTrue(
+            "authoritative running=false must settle a re-joined turn with a new live id",
+            r.completeLatch.await(10, TimeUnit.SECONDS),
+        )
+        assertTrue(r.errors.isEmpty())
+        assertTrue(r.preflightFailures.isEmpty())
     }
 
     @Test
