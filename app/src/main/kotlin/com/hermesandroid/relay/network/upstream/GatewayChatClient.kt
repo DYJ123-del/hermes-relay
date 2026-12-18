@@ -2882,6 +2882,7 @@ class GatewayChatClient(
                 liveSessionId?.let { return@withLock it }
                 ensureConnected()
                 if (liveSessionId != null) return@withLock liveSessionId!!
+                val connection = readySignal
                 if (!requestedStoredId.isNullOrBlank()) {
                     val attempted = rpc(
                         "session.resume",
@@ -2903,6 +2904,11 @@ class GatewayChatClient(
                         liveSessionId = live
                         storedSessionId = requestedStoredId
                         liveSessionProfile = requestedProfile
+                        // [LOCALPATCH-APP] 1.19.6: a canonical (authority_epoch) result must be
+                        // re-confirmed here too — otherwise a reaped retry/not_found recovery
+                        // lands on a gateway-owned session that never gets a submission_id
+                        // (Hermes 1.0 rejects the next submit with invalid_params).
+                        confirmGatewayOwnedSession(result, live, requestedProfile, connection)
                         applySessionResultInfo(result)
                         awaitSessionReadyIfRequired(live, result)
                         return@withLock live
@@ -2939,6 +2945,9 @@ class GatewayChatClient(
                 liveSessionId = live
                 storedSessionId = stored
                 liveSessionProfile = requestedProfile
+                // [LOCALPATCH-APP] 1.19.6: register the fresh canonical session (see resume
+                // branch above) so the next submit carries its submission_id.
+                confirmGatewayOwnedSession(created, live, requestedProfile, connection)
                 applySessionResultInfo(created)
                 awaitSessionReadyIfRequired(live, created)
                 live

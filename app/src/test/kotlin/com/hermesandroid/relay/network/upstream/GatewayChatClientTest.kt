@@ -3510,6 +3510,64 @@ class GatewayChatClientTest {
     }
 
     @Test
+    fun `reaped canonical session is re-registered so the resubmit carries submission_id`() = runBlocking {
+        // Hermes 1.0 gateway-owned session: resume answers a canonical snapshot
+        // (authority_epoch). Bind it like an earlier turn did...
+        harness.recoveryAuthorityEpoch = 55
+        assertEquals("live-resumed", client.ensureLiveSession("stored-9").getOrThrow())
+        harness.rpcLog.clear()
+        // ...then the gateway reaps that runtime: prompt.submit answers 4001
+        // reaped once. The recovery goes through ensureLiveSession(), which must
+        // re-confirm gateway ownership — otherwise the resubmit carries no
+        // submission_id and the 1.0 gateway rejects it with invalid_params.
+        harness.oneShotErrors["prompt.submit"] = buildJsonObject {
+            put("code", 4001)
+            put("message", "session not found")
+        }
+        val r = Recorder()
+        client.sendTurn("stored-9", "hello again", null, r.callbacks) { r.preflightFailures += it }
+
+        val submits = harness.awaitRpcCount("prompt.submit", 2)
+        assertEquals(
+            listOf("live-resumed", "live-resumed"),
+            submits.map { (it["session_id"] as? JsonPrimitive)?.contentOrNull },
+        )
+        submits.forEach { submit ->
+            assertFalse(
+                "a gateway-owned session always submits with a submission id",
+                submit["submission_id"]?.jsonPrimitive?.contentOrNull.isNullOrBlank(),
+            )
+        }
+        harness.awaitRpcCount("session.resume", 1)
+        assertTrue(r.preflightFailures.isEmpty())
+        assertTrue(r.submitRejections.isEmpty())
+        assertTrue(r.errors.isEmpty())
+    }
+
+    @Test
+    fun `not_found recovery registers the fresh canonical session for submission_id`() = runBlocking {
+        // The durable row is gone (not_found); ensureLiveSession falls through to
+        // session.create, which answers a canonical snapshot (authority_epoch).
+        // The fresh session must be gateway-owned so the next submit on it
+        // carries the submission_id Hermes 1.0 requires.
+        harness.createdSessionAuthorityEpoch = 55
+        harness.oneShotErrors["session.resume"] = buildJsonObject {
+            put("code", 4001)
+            put("message", "not_found")
+        }
+        assertEquals("live-1", client.ensureLiveSession("stored-gone").getOrThrow())
+
+        val r = Recorder()
+        client.sendTurn("20260612_120000_abc123", "hello", null, r.callbacks) { r.preflightFailures += it }
+
+        val submit = harness.awaitRpc("prompt.submit")
+        assertEquals("live-1", submit["session_id"]?.jsonPrimitive?.contentOrNull)
+        assertFalse(submit["submission_id"]?.jsonPrimitive?.contentOrNull.isNullOrBlank())
+        assertTrue(r.preflightFailures.isEmpty())
+        assertTrue(r.errors.isEmpty())
+    }
+
+    @Test
     fun `listProcesses recovers a reaped live runtime`() = runBlocking {
         // Same reaped-runtime story as the send path: the process panel must
         // resume the stored session instead of polling a dead live id forever.
