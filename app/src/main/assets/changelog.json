@@ -5,7 +5,7 @@
    "version": "1.19.6",
    "title": "Ready for Hermes 1.0 gateways",
    "date": "2026-12-18",
-   "summary": "Hermes-Relay now speaks the Hermes 1.0 gateway session dialect, sends the first message on gateway-owned sessions reliably, and connects to the canonical Webapp gateway on port 9120 by default.",
+   "summary": "Hermes-Relay now speaks the Hermes 1.0 gateway dialect and connects to the canonical Webapp gateway on port 9120 by default; saved connections still on the deprecated 9119 port are rewritten to 9120 automatically — 9119 is fully retired as a Dashboard address.",
    "changes": [
     {
      "id": "gateway-dialect-negotiation",
@@ -30,12 +30,12 @@
      "id": "canonical-webapp-port-9120",
      "kind": "improved",
      "title": "Canonical Webapp gateway on port 9120",
-     "summary": "The default Gateway/Dashboard address now points at the canonical Webapp gateway on port 9120; saved connections that still use the deprecated 9119 port are remapped automatically on load."
+     "summary": "The default Gateway/Dashboard address now points at the canonical Webapp gateway on port 9120; saved routes on the deprecated 9119 port are rewritten to 9120 whenever the connection is loaded or saved — there is no way to keep 9119 as a Dashboard address."
     }
    ],
    "compatibility": [
-    "Requires a Hermes 1.0+ gateway for the canonical session dialect; older gateways keep working through the legacy dialect path.",
-    "Saved connections on the deprecated 9119 Dashboard port are rewritten to 9120 once, at load time.",
+    "Requires a Hermes 1.0+ gateway with the Webapp port (9120) enabled for Dashboard/Manage/Gateway conversations; chat still works through the API and Relay ports on older gateways.",
+    "The 9119 Dashboard port is fully retired: saved routes on it are rewritten to 9120 on every load and save, and re-entering 9119 manually is also rewritten.",
     "Standard Chat, history, and Manage keep working with upstream Hermes without the optional Hermes-Relay Plugin."
    ]
   },

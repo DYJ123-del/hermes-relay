@@ -153,9 +153,12 @@ data class Connection(
 
         /**
          * Rewrite a stored Dashboard route from the deprecated :9119 relay
-         * surface to the canonical Webapp gateway (:9120). Anything else —
-         * including explicit other ports, reverse proxies and Secure Link
-         * origins — passes through unchanged. Null/blank stays null/blank.
+         * surface to the canonical Webapp gateway (:9120). Only plain http(s)
+         * URLs on the deprecated port are rewritten: credential-bearing,
+         * query/fragment-carrying, or non-http(s) schemes (ws/wss/ftp…) and
+         * any other explicit port, reverse proxy or Secure Link origin pass
+         * through unchanged, so the credential-free guards downstream still
+         * see (and reject) them as-is. Null/blank stays null/blank.
          */
         fun remapDeprecatedDashboardPort(url: String?): String? {
             val trimmed = url?.trim()?.takeIf { it.isNotBlank() } ?: return url
@@ -164,13 +167,26 @@ data class Connection(
                 if (uri.scheme == null || uri.host.isNullOrBlank() || uri.port != DEPRECATED_DASHBOARD_PORT) {
                     return@runCatching trimmed
                 }
-                val host = uri.host
+                // Never rewrite credential-bearing or parameterized origins:
+                // rebuilding the URL would silently strip userInfo/query and
+                // launder an origin the credential-free guard must reject.
+                if (uri.userInfo != null || uri.rawQuery != null || uri.rawFragment != null) {
+                    return@runCatching trimmed
+                }
+                // Only the Dashboard HTTP(S) surface ever used :9119.
                 val scheme = uri.scheme
+                if (scheme.lowercase() !in DASHBOARD_REMAP_SCHEMES) {
+                    return@runCatching trimmed
+                }
+                val host = uri.host
                 val hostPart = if (host.contains(":") && !host.startsWith("[")) "[$host]" else host
                 val path = (uri.rawPath ?: "").trimEnd('/')
                 "$scheme://$hostPart:$DEFAULT_DASHBOARD_PORT${if (path.isBlank()) "" else path}"
             }.getOrDefault(trimmed)
         }
+
+        /** Schemes eligible for the :9119 → :9120 Dashboard route rewrite. */
+        private val DASHBOARD_REMAP_SCHEMES = setOf("http", "https")
 
         /**
          * Derive a stable per-connection EncryptedSharedPreferences filename
@@ -454,7 +470,9 @@ data class Connection(
         /**
          * Reconcile stored API-derived routes with the Dashboard origin that
          * was actually verified during setup. Older app versions synthesized
-         * `:9119` (deprecated; remapped to :9120 at load) for every API route, even when the same host was reached
+         * the conventional same-host Dashboard port for every API route
+         * (`:9119`, now normalized to `:9120` at load by
+         * [remapDeprecatedDashboardPort]), even when the same host was reached
          * through an HTTPS reverse proxy on 443. Replace only that conventional
          * synthesized value (or a missing value); preserve explicit and
          * different-host LAN/Tailscale routes.

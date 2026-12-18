@@ -51,6 +51,56 @@ class ConnectionDashboardPortRemapTest {
     }
 
     @Test
+    fun remap_leavesCredentialBearingOriginsUntouched() {
+        // Rebuilding the URL would strip userInfo and launder an origin the
+        // credential-free guard must still see and reject as-is.
+        assertEquals(
+            "http://user:pass@192.168.1.20:9119",
+            Connection.remapDeprecatedDashboardPort("http://user:pass@192.168.1.20:9119"),
+        )
+    }
+
+    @Test
+    fun remap_leavesQueryAndFragmentCarryingUrlsUntouched() {
+        assertEquals(
+            "http://192.168.1.20:9119?token=untrusted",
+            Connection.remapDeprecatedDashboardPort("http://192.168.1.20:9119?token=untrusted"),
+        )
+        assertEquals(
+            "http://192.168.1.20:9119/relay#section",
+            Connection.remapDeprecatedDashboardPort("http://192.168.1.20:9119/relay#section"),
+        )
+    }
+
+    @Test
+    fun remap_ignoresNonHttpSchemes() {
+        assertEquals(
+            "wss://192.168.1.20:9119/transport",
+            Connection.remapDeprecatedDashboardPort("wss://192.168.1.20:9119/transport"),
+        )
+        assertEquals(
+            "ftp://192.168.1.20:9119",
+            Connection.remapDeprecatedDashboardPort("ftp://192.168.1.20:9119"),
+        )
+    }
+
+    @Test
+    fun defaults_areStableAcrossRepeatedLoads() {
+        val legacy = Connection(
+            id = "conn-twice",
+            label = "local",
+            apiServerUrl = "http://192.168.1.20:8642",
+            relayUrl = "ws://192.168.1.20:8767",
+            tokenStoreKey = "hermes_auth_twice",
+            dashboardUrl = "http://192.168.1.20:9119",
+        )
+        val once = legacy.withDashboardDefaults()
+        val twice = once.withDashboardDefaults()
+        assertEquals(once, twice)
+        assertEquals("http://192.168.1.20:9120", twice.dashboardUrl)
+    }
+
+    @Test
     fun defaults_migrateStoredRelayPortEverywhere() {
         val legacy = Connection(
             id = "conn-legacy",
