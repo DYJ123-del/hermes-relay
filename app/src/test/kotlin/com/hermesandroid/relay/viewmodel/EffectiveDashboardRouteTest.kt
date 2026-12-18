@@ -180,7 +180,7 @@ class EffectiveDashboardRouteTest {
         )
 
         assertEquals(
-            "http://100.71.8.56:9119",
+            "http://100.71.8.56:9120",
             resolveEffectiveDashboardUrl(connection.copy(routeCandidates = listOf(tailscale)), tailscale),
         )
     }
@@ -361,7 +361,7 @@ class EffectiveDashboardRouteTest {
 
     @Test
     fun `explicit dashboard edit rejects unsupported or credentialed addresses`() {
-        assertEquals("http://192.168.1.20:9119", normalizeDashboardAddressForEdit("192.168.1.20"))
+        assertEquals("http://192.168.1.20:9120", normalizeDashboardAddressForEdit("192.168.1.20"))
         assertEquals(null, normalizeDashboardAddressForEdit("ftp://hermes.example.com"))
         assertEquals(null, normalizeDashboardAddressForEdit("https://user:pass@hermes.example.com"))
         assertEquals(null, normalizeDashboardAddressForEdit("https://hermes.example.com?next=bad"))

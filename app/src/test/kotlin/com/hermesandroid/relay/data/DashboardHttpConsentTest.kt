@@ -16,7 +16,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DashboardHttpConsentTest {
-    private val address = "http://11.0.0.1:9119"
+    private val address = "http://11.0.0.1:9120"
     private val consent = setOf(address)
 
     @Test fun consentDoesNotFollowRedirectsToAnotherOrigin() {
@@ -42,12 +42,12 @@ class DashboardHttpConsentTest {
     @Test fun publicHttpRequiresExplicitExactOriginConsent() {
         assertTrue(publicDashboardAddressRequiresHttps(null, address))
         assertFalse(publicDashboardAddressRequiresHttps(null, address, consent))
-        assertTrue(publicDashboardAddressRequiresHttps("lan", "http://11.0.0.2:9119", consent))
-        assertTrue(publicDashboardAddressRequiresHttps(null, "http://11.0.0.1:9120", consent))
-        assertNull(dashboardHttpOrigin("http://user:password@11.0.0.1:9119"))
-        assertNull(dashboardHttpOrigin("http://11.0.0.1:9119?token=untrusted"))
-        assertFalse(dashboardHttpConsentRequired("https://11.0.0.1:9119"))
-        assertFalse(dashboardHttpConsentRequired("http://192.168.1.5:9119"))
+        assertTrue(publicDashboardAddressRequiresHttps("lan", "http://11.0.0.2:9120", consent))
+        assertTrue(publicDashboardAddressRequiresHttps(null, "http://11.0.0.1:9121", consent))
+        assertNull(dashboardHttpOrigin("http://user:password@11.0.0.1:9120"))
+        assertNull(dashboardHttpOrigin("http://11.0.0.1:9120?token=untrusted"))
+        assertFalse(dashboardHttpConsentRequired("https://11.0.0.1:9120"))
+        assertFalse(dashboardHttpConsentRequired("http://192.168.1.5:9120"))
     }
 
     @Test fun persistedConsentBelongsToOneConnectionAndDoesNotChangeSecurityClassification() {
@@ -62,21 +62,21 @@ class DashboardHttpConsentTest {
     }
 
     @Test fun changingAnOriginRequiresFreshConsentAndRetiresTheOldException() {
-        val next = "http://11.0.0.2:9119"
+        val next = "http://11.0.0.2:9120"
         assertEquals(emptySet<String>(), updatedDashboardHttpConsents(consent, address, next, null))
         assertEquals(setOf(next), updatedDashboardHttpConsents(consent, address, next, next))
-        assertEquals(emptySet<String>(), updatedDashboardHttpConsents(consent, address, "https://11.0.0.1:9119", null))
+        assertEquals(emptySet<String>(), updatedDashboardHttpConsents(consent, address, "https://11.0.0.1:9120", null))
         assertEquals(consent, updatedDashboardHttpConsents(consent, address, "$address/prefix", null))
     }
 
     @Test fun nativeAuthenticationUsesTheSameConsentWithoutTrustingOtherBases() {
         assertFalse(isNativeDashboardTransportEligible(address))
         assertTrue(isNativeDashboardTransportEligible(address, consent))
-        assertFalse(isNativeDashboardTransportEligible("http://11.0.0.2:9119", consent))
+        assertFalse(isNativeDashboardTransportEligible("http://11.0.0.2:9120", consent))
         assertNull(normalizeCredentialFreeAuthenticatedDashboardOrigin(address))
         assertEquals(address, normalizeCredentialFreeAuthenticatedDashboardOrigin(address, consent))
         assertNotNull(trustedDashboardBearerAuthOrNull(address, address, consent) { mockk(relaxed = true) })
-        assertNull(trustedDashboardBearerAuthOrNull("http://11.0.0.2:9119", address, consent) { error("Must not load credentials") })
+        assertNull(trustedDashboardBearerAuthOrNull("http://11.0.0.2:9120", address, consent) { error("Must not load credentials") })
         assertNull(trustedDashboardBearerAuthOrNull("$address/other", "$address/hermes", consent) { error("Must not load credentials") })
     }
 }

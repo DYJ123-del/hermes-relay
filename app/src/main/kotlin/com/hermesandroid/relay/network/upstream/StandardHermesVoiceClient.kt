@@ -49,7 +49,7 @@ internal fun standardHermesAudioUrl(
  *   POST {dashboard}/api/audio/transcribe  {data_url, mime_type} to {ok, transcript}
  *   POST {dashboard}/api/audio/speak       {text}                to {ok, data_url, mime_type}
  *
- * These routes live on `hermes_cli/web_server.py` (:9119 by convention), NOT
+ * These routes live on `hermes_cli/web_server.py` (:9120, the Webapp gateway, by convention), NOT
  * on the API server (:8642) — current upstream api_server advertises
  * `audio_api: false` and registers no audio routes. Auth is the dashboard
  * dashboard session (gated_auth_middleware), so [dashboardHttpClientProvider]

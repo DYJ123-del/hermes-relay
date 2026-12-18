@@ -24,7 +24,7 @@ class GatewayRoutesAccessPresentationTest {
             api = ApiEndpoint("192.168.1.20", 8642),
         )
 
-        assertEquals("http://192.168.1.20:9119", routeEditorInitialGatewayUrl(apiOnly))
+        assertEquals("http://192.168.1.20:9120", routeEditorInitialGatewayUrl(apiOnly))
     }
 
     @Test
@@ -53,7 +53,7 @@ class GatewayRoutesAccessPresentationTest {
 
         val presentation = gatewayRoutePresentation(route, "")
 
-        assertEquals("http://192.168.1.20:9119", presentation.address)
+        assertEquals("http://192.168.1.20:9120", presentation.address)
         assertEquals("LAN (HTTP)", presentation.label)
     }
 

@@ -1016,7 +1016,7 @@ private fun isValidDashboardEditorAddress(address: String): Boolean {
  * v3 pairing QR's `endpoints` array, so standard (no-Relay) connections can
  * set up LAN ↔ Tailscale roaming without the plugin.
  *
- * The editor is host-first: Dashboard/Gateway uses `:9119`, direct API
+ * The editor is host-first: Dashboard/Gateway uses `:9120`, direct API
  * fallback uses `:8642`, and an already-enabled Relay uses `:8767`.
  * Routes that need custom per-surface hosts or ports still come from a QR.
  *

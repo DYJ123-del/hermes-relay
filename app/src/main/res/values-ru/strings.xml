@@ -315,7 +315,7 @@
     <string name="cw_connect_step_network_title">Сделайте сервер доступным</string>
     <string name="cw_connect_step_network_body">Используйте ту же сеть Wi-Fi или подключите оба устройства к Tailscale.</string>
     <string name="cw_connect_step_phone_title">Подключитесь с этого телефона</string>
-    <string name="cw_connect_step_phone_body">Поиск ниже или введите адрес панели управления, например 192.168.1.10:9119. Войдите в систему, если будет предложено, — API-ключ не требуется.</string>
+    <string name="cw_connect_step_phone_body">Поиск ниже или введите адрес панели управления, например 192.168.1.10:9120. Войдите в систему, если будет предложено, — API-ключ не требуется.</string>
     <string name="cw_nearby_searching">Поиск поблизости…</string>
     <string name="cw_nearby_searching_hint">Убедитесь, что ваш телефон подключен к той же сети, что и сервер Гермеса.</string>
     <string name="cw_nearby_heading">Гермес поблизости</string>
@@ -335,8 +335,8 @@
     <string name="cw_manual_hermes_title">Введите адрес шлюза</string>
     <string name="cw_manual_hermes_description">Введите адрес Dashboard, который открывается на этом телефоне. Для LAN или VPN на хосте нужен доступный Dashboard с аутентификацией. Если браузер не подключается, откройте руководство по настройке.</string>
     <string name="cw_hermes_address">Адрес Гермеса</string>
-    <string name="cw_hermes_address_placeholder">192.168.1.10:9119</string>
-    <string name="cw_hermes_address_hint">Примеры: 192.168.1.10:9119 или https://hermes.example.com:10443. Если порт не указан, частные хосты используют 9119, а HTTPS — 443. Ключ API не нужен.</string>
+    <string name="cw_hermes_address_placeholder">192.168.1.10:9120</string>
+    <string name="cw_hermes_address_hint">Примеры: 192.168.1.10:9120 или https://hermes.example.com:10443. Если порт не указан, частные хосты используют 9120, а HTTPS — 443. Ключ API не нужен.</string>
     <string name="cw_find_hermes">Найти Гермеса</string>
     <string name="cw_hermes_found">Гермес найден</string>
     <string name="cw_ready_to_connect">Готов к подключению</string>
@@ -3218,11 +3218,11 @@
     <string name="endpoints_pin_title">Закрепленные конечные точки</string>
     <string name="endpoints_route_editor_desc">Добавьте адрес Dashboard/Gateway, который это устройство должно использовать в этой сети.</string>
     <string name="endpoints_route_name_placeholder">Название маршрута</string>
-    <string name="endpoints_url_host_placeholder">100.x.y.z:9119 или https://host.ts.net:10443</string>
+    <string name="endpoints_url_host_placeholder">100.x.y.z:9120 или https://host.ts.net:10443</string>
     <string name="endpoints_url_supporting_blank">Введите адрес Dashboard сервера</string>
     <string name="endpoints_url_supporting_enter">Используйте адрес Dashboard с http:// или https://</string>
     <string name="endpoints_url_supporting_preview">Будет протестировано: %1$s</string>
-    <string name="endpoints_tailscale_setup_hint">Tailscale должен быть подключен на обоих устройствах, а Панель управления Гермеса должна быть доступена на порту 9119.</string>
+    <string name="endpoints_tailscale_setup_hint">Tailscale должен быть подключен на обоих устройствах, а Панель управления Гермеса должна быть доступена на порту 9120.</string>
     <string name="endpoints_setup_help">Помощь по настройке Tailscale</string>
     <string name="image_viewer_error">Ошибка сохранения изображения</string>
     <string name="image_viewer_failed">Не удалось сохранить изображение</string>
@@ -4290,11 +4290,11 @@
     <string name="active_section_unavailable_mechanism">Unavailable · %1$s</string>
     <string name="api_fallback_title">Direct API</string>
     <string name="current_surface_paths_title">Current paths</string>
-    <string name="dashboard_address_editor_body">Укажите адрес Dashboard и Gateway для этого подключения. При необходимости добавьте :порт, например 192.168.1.10:9119 или https://hermes.example.com:10443. Рекомендуется HTTPS. Для других HTTP-адресов необходимо явно принять риск.</string>
+    <string name="dashboard_address_editor_body">Укажите адрес Dashboard и Gateway для этого подключения. При необходимости добавьте :порт, например 192.168.1.10:9120 или https://hermes.example.com:10443. Рекомендуется HTTPS. Для других HTTP-адресов необходимо явно принять риск.</string>
     <string name="dashboard_address_editor_title">Адрес шлюза</string>
     <string name="dashboard_address_label">Dashboard &amp; Gateway address</string>
 <string name="dashboard_address_oidc_hint">Изменение адреса сохраняет шлюз и ссылки на историю, но другой источник требует повторного входа. Обратные вызовы OIDC настраиваются в Hermes.</string>
-    <string name="dashboard_address_placeholder">192.168.1.10:9119</string>
+    <string name="dashboard_address_placeholder">192.168.1.10:9120</string>
     <string name="dashboard_address_preview">Will use: %1$s</string>
     <string name="dashboard_address_required">Введите адрес Hermes Gateway</string>
     <string name="dashboard_gateway_configured">Configured address</string>

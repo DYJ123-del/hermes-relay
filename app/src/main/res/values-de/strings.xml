@@ -332,7 +332,7 @@
     <string name="cw_connect_step_network_title">Server erreichbar machen</string>
     <string name="cw_connect_step_network_body">Verwende dasselbe WLAN oder verbinde beide Geräte mit Tailscale.</string>
     <string name="cw_connect_step_phone_title">Von diesem Smartphone verbinden</string>
-    <string name="cw_connect_step_phone_body">Suche unten oder gib die Dashboard-Adresse ein, z. B. 192.168.1.10:9119. Melde dich bei Aufforderung an – ein API-Schlüssel ist nicht erforderlich.</string>
+    <string name="cw_connect_step_phone_body">Suche unten oder gib die Dashboard-Adresse ein, z. B. 192.168.1.10:9120. Melde dich bei Aufforderung an – ein API-Schlüssel ist nicht erforderlich.</string>
     <string name="cw_nearby_searching">Suche in der Nähe…</string>
     <string name="cw_nearby_searching_hint">Das Smartphone muss sich im selben Netzwerk wie der Hermes-Server befinden.</string>
     <string name="cw_nearby_heading">Hermes in der Nähe</string>
@@ -345,8 +345,8 @@
     <string name="cw_manual_hermes_title">Gateway-Adresse eingeben</string>
     <string name="cw_manual_hermes_description">Gib die Dashboard-Adresse ein, die sich auf diesem Telefon öffnen lässt. Für LAN oder VPN benötigt der Host ein erreichbares Dashboard mit Authentifizierung. Wenn der Browser keine Verbindung herstellt, lies die Einrichtungsanleitung.</string>
     <string name="cw_hermes_address">Hermes-Adresse</string>
-    <string name="cw_hermes_address_placeholder">192.168.1.10:9119</string>
-    <string name="cw_hermes_address_hint">Beispiele: 192.168.1.10:9119 oder https://hermes.example.com:10443. Ohne Angabe verwenden private Hosts Port 9119 und HTTPS Port 443. Kein API-Schlüssel nötig.</string>
+    <string name="cw_hermes_address_placeholder">192.168.1.10:9120</string>
+    <string name="cw_hermes_address_hint">Beispiele: 192.168.1.10:9120 oder https://hermes.example.com:10443. Ohne Angabe verwenden private Hosts Port 9120 und HTTPS Port 443. Kein API-Schlüssel nötig.</string>
     <string name="cw_find_hermes">Hermes suchen</string>
     <string name="cw_hermes_found">Hermes gefunden</string>
     <string name="cw_ready_to_connect">Verbindungsbereit</string>
@@ -3350,7 +3350,7 @@
     <string name="endpoints_pin_title">Angeheftete Endpunkte</string>
     <string name="endpoints_route_editor_desc">Füge die Dashboard-/Gateway-Adresse hinzu, die dieses Telefon in diesem Netzwerk verwenden soll.</string>
     <string name="endpoints_route_name_placeholder">Routenname</string>
-    <string name="endpoints_url_host_placeholder">100.x.y.z:9119 oder https://host.ts.net:10443</string>
+    <string name="endpoints_url_host_placeholder">100.x.y.z:9120 oder https://host.ts.net:10443</string>
     <string name="endpoints_url_supporting_blank">Dashboard-Adresse des Servers eingeben</string>
     <string name="endpoints_url_supporting_enter">Eine http://- oder https://-Dashboard-Adresse verwenden</string>
     <string name="endpoints_url_supporting_preview">Wird getestet: %1$s</string>
@@ -3604,7 +3604,7 @@
     <string name="active_section_api_key_explainer">API_SERVER_KEY wird auf deinem Hermes-Server erstellt und nicht von dieser App bereitgestellt. Konfiguriere ihn nur für den optionalen API-Server, der einen verwendbaren Schlüssel verlangt, und gib hier denselben Wert ein.</string>
     <string name="active_section_scan_relay_qr">Relay-QR scannen</string>
     <string name="active_section_direct_relay_endpoint">Direkter Relay-Endpunkt</string>
-    <string name="endpoints_tailscale_setup_hint">Tailscale muss auf beiden Geräten verbunden und Hermes Dashboard auf Port 9119 erreichbar sein.</string>
+    <string name="endpoints_tailscale_setup_hint">Tailscale muss auf beiden Geräten verbunden und Hermes Dashboard auf Port 9120 erreichbar sein.</string>
     <string name="endpoints_setup_help">Tailscale-Einrichtungshilfe</string>
     <string name="voice_settings_provider_desc">Wo Sprache erzeugt wird. Verfuegbare Optionen kommen von diesem Hermes-Host und seinen installierten Anbietern.</string>
     <string name="voice_settings_model_desc">Latest folgt Anbieter-Upgrades. Waehle ein versioniertes Modell, um das Sprachverhalten festzuhalten.</string>
@@ -4551,11 +4551,11 @@
     <string name="active_section_unavailable_mechanism">Unavailable · %1$s</string>
     <string name="api_fallback_title">Direct API</string>
     <string name="current_surface_paths_title">Current paths</string>
-    <string name="dashboard_address_editor_body">Lege die Dashboard- und Gateway-Adresse dieser Verbindung fest. Gib bei Bedarf :port an, zum Beispiel 192.168.1.10:9119 oder https://hermes.example.com:10443. HTTPS wird empfohlen. Andere HTTP-Adressen erfordern deine ausdrückliche Risikoannahme.</string>
+    <string name="dashboard_address_editor_body">Lege die Dashboard- und Gateway-Adresse dieser Verbindung fest. Gib bei Bedarf :port an, zum Beispiel 192.168.1.10:9120 oder https://hermes.example.com:10443. HTTPS wird empfohlen. Andere HTTP-Adressen erfordern deine ausdrückliche Risikoannahme.</string>
     <string name="dashboard_address_editor_title">Gateway-Adresse</string>
     <string name="dashboard_address_label">Dashboard &amp; Gateway address</string>
 <string name="dashboard_address_oidc_hint">Eine neue Adresse erhält dieses Gateway und seine Verlaufsverweise. Bei einem anderen Ursprung musst du dich erneut anmelden. OIDC-Rückrufe werden auf Hermes konfiguriert.</string>
-    <string name="dashboard_address_placeholder">192.168.1.10:9119</string>
+    <string name="dashboard_address_placeholder">192.168.1.10:9120</string>
     <string name="dashboard_address_preview">Will use: %1$s</string>
     <string name="dashboard_address_required">Gib die Hermes-Gateway-Adresse ein</string>
     <string name="dashboard_gateway_configured">Configured address</string>

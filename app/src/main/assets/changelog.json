@@ -2,6 +2,68 @@
  "schema": 3,
  "versions": [
   {
+   "version": "1.19.6",
+   "title": "Ready for Hermes 1.0 gateways",
+   "date": "2026-12-18",
+   "summary": "Hermes-Relay now speaks the Hermes 1.0 gateway session dialect, sends the first message on gateway-owned sessions reliably, and connects to the canonical Webapp gateway on port 9120 by default.",
+   "changes": [
+    {
+     "id": "gateway-dialect-negotiation",
+     "kind": "fixed",
+     "title": "First message works on Hermes 1.0 gateways",
+     "summary": "When the gateway advertises session authority, new conversations are created with the canonical fields (gui source, reasoning effort mapping, service tier) and the first message is submitted immediately instead of waiting for a ready signal.",
+     "highlight": true
+    },
+    {
+     "id": "canonical-submission-identity",
+     "kind": "fixed",
+     "title": "Submissions stay bound to their conversation",
+     "summary": "Each submission carries a stable submission_id tied to the conversation, profile, and connection generation, so retries and reconnects never land in the wrong session."
+    },
+    {
+     "id": "inbound-progress-history",
+     "kind": "improved",
+     "title": "Inbound progress and history reload",
+     "summary": "Assistant progress is shown while an inbound turn is still running, and conversation history reloads cleanly after reconnecting."
+    },
+    {
+     "id": "canonical-webapp-port-9120",
+     "kind": "improved",
+     "title": "Canonical Webapp gateway on port 9120",
+     "summary": "The default Gateway/Dashboard address now points at the canonical Webapp gateway on port 9120; saved connections that still use the deprecated 9119 port are remapped automatically on load."
+    }
+   ],
+   "compatibility": [
+    "Requires a Hermes 1.0+ gateway for the canonical session dialect; older gateways keep working through the legacy dialect path.",
+    "Saved connections on the deprecated 9119 Dashboard port are rewritten to 9120 once, at load time.",
+    "Standard Chat, history, and Manage keep working with upstream Hermes without the optional Hermes-Relay Plugin."
+   ]
+  },
+  {
+   "version": "1.19.5",
+   "title": "Built for the big screen",
+   "date": "2026-12-11",
+   "summary": "Hermes-Relay now works with a TV remote: focus rings, D-pad navigation through the whole connection flow, and a leanback launcher entry for Android TV.",
+   "changes": [
+    {
+     "id": "tv-focus-navigation",
+     "kind": "added",
+     "title": "Remote-friendly controls on Android TV",
+     "summary": "Every step of the connection flow — discovery, address entry, credentials, pairing — gains a visible focus ring and D-pad navigation; entering a page focuses its primary action automatically.",
+     "highlight": true
+    },
+    {
+     "id": "tv-landscape-banner",
+     "kind": "improved",
+     "title": "Landscape layout and TV launcher entry",
+     "summary": "On Android TV the app switches to landscape and appears in the leanback launcher with a banner; phones keep their portrait lock and touch behaviour."
+    }
+   ],
+   "compatibility": [
+    "TV-specific behaviour applies only on devices with a TV or leanback form factor; touch devices are unchanged."
+   ]
+  },
+  {
    "version": "1.19.4",
    "title": "Recovery from dead conversations",
    "date": "2026-12-10",

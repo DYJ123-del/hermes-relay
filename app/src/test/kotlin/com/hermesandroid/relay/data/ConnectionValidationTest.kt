@@ -100,7 +100,7 @@ class ConnectionValidationTest {
                 connections = listOf(existing),
                 apiServerUrl = "",
                 relayUrl = "",
-                dashboardUrl = "http://HERMES.local:9119/",
+                dashboardUrl = "http://HERMES.local:9120/",
             ),
         )
     }
@@ -135,7 +135,7 @@ class ConnectionValidationTest {
             apiServerUrl = "",
             relayUrl = "",
             tokenStoreKey = "hermes_auth_existing",
-            dashboardUrl = "https://hermes.example.com:9119",
+            dashboardUrl = "https://hermes.example.com:9121",
         )
 
         assertNull(

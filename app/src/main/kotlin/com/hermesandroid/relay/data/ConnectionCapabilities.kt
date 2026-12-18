@@ -34,7 +34,7 @@ val Connection.capabilities: ConnectionCapabilities
  * Stable owner for an Auto chat before a conversation is opened.
  *
  * A legacy API-only record has no persisted Dashboard route; the conventional
- * same-host `:9119` derivation remains useful for an explicit upgrade, but it
+ * same-host `:9120` (Webapp gateway) derivation remains useful for an explicit upgrade, but it
  * must not silently turn that compatibility record into a Gateway-owned chat.
  * Once a Dashboard route (or authenticated Dashboard origin) is persisted,
  * standard Chat belongs to Gateway even while that route is signed out or

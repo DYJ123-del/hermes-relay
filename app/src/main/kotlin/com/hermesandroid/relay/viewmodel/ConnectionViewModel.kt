@@ -1220,7 +1220,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
             } ?: run {
                 // LAN sometimes stores Secure Link relay URL (wss://…:9443/…).
                 // Pin ONLY when this probe actually hits that authority —
-                // not for plain dashboard :9119 / API :8642 on the same
+                // not for plain dashboard :9120 / API :8642 on the same
                 // candidate (pin client's authority guard → IOException).
                 val requestUrl = probeRequestUrl?.trim().orEmpty()
                 if (requestUrl.isBlank()) return@run null
@@ -7855,7 +7855,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
                 return@launch
             }
             // Accept bare hosts/IPs — http:// is assumed and the standard
-            // Dashboard/Gateway port defaults to 9119.
+            // Dashboard/Gateway port defaults to 9120 (canonical Webapp gateway).
             val trimmedUrl = Connection.normalizeDashboardUrlInput(dashboardUrl)
             if (publicDashboardAddressRequiresHttps(role, trimmedUrl, setOfNotNull(httpConsentOrigin))) {
                 onResult("Public Gateway routes require HTTPS")
@@ -7891,7 +7891,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
             if (candidate == null) {
                 onResult(
                     "Enter the Dashboard/Gateway host — e.g. 100.64.0.1 or " +
-                        "http://host:9119 (http/https only; port defaults to 9119)",
+                        "http://host:9120 (http/https only; port defaults to 9120)",
                 )
                 return@launch
             }

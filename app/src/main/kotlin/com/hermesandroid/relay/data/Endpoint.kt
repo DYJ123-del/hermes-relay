@@ -77,7 +77,7 @@ data class ApiEndpoint(
  * Dashboard/admin surface for an [EndpointCandidate]. This is optional so
  * older v3 payloads that only carried API + Relay endpoints keep
  * deserializing; when absent, Android derives the conventional same-host
- * `:9119` dashboard URL from [ApiEndpoint].
+ * `:9120` (canonical Webapp gateway) dashboard URL from [ApiEndpoint].
  */
 @Serializable
 data class DashboardEndpoint(
@@ -207,7 +207,7 @@ fun EndpointCandidate.primaryRouteUrl(): String? =
  *
  * Hermes Secure Link stores the dashboard surface under [ProxyEndpoint.surfaces]
  * (`…/dashboard`), not [DashboardEndpoint.url]. Without that hop, Routes/Access
- * fall back to the saved plain `:9119` URL while Overview already rides the
+ * fall back to the saved plain `:9120` URL while Overview already rides the
  * live Secure Link origin.
  */
 fun EndpointCandidate.gatewayRouteUrl(): String? =

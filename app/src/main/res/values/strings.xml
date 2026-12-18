@@ -367,7 +367,7 @@
     <string name="cw_connect_step_network_title">Make the server reachable</string>
     <string name="cw_connect_step_network_body">Use the same Wi-Fi, or connect both devices to Tailscale.</string>
     <string name="cw_connect_step_phone_title">Connect from this phone</string>
-    <string name="cw_connect_step_phone_body">Search below or enter the Dashboard address, such as 192.168.1.10:9119. Sign in if prompted—no API key is needed.</string>
+    <string name="cw_connect_step_phone_body">Search below or enter the Dashboard address, such as 192.168.1.10:9120. Sign in if prompted—no API key is needed.</string>
     <string name="cw_nearby_searching">Searching nearby…</string>
     <string name="cw_nearby_searching_hint">Keep your phone on the same network as your Hermes server.</string>
     <string name="cw_nearby_heading">Hermes nearby</string>
@@ -387,8 +387,8 @@
     <string name="cw_manual_hermes_title">Enter gateway address</string>
     <string name="cw_manual_hermes_description">Enter the Dashboard address you can open on this phone. For LAN or VPN access, the host needs a reachable Dashboard and authentication. See the Setup Guide if the browser cannot connect.</string>
     <string name="cw_hermes_address">Hermes address</string>
-    <string name="cw_hermes_address_placeholder">192.168.1.10:9119</string>
-    <string name="cw_hermes_address_hint">Examples: 192.168.1.10:9119 or https://hermes.example.com:10443. If omitted, private hosts use port 9119 and HTTPS uses port 443. No API key is needed.</string>
+    <string name="cw_hermes_address_placeholder">192.168.1.10:9120</string>
+    <string name="cw_hermes_address_hint">Examples: 192.168.1.10:9120 or https://hermes.example.com:10443. If omitted, private hosts use port 9120 and HTTPS uses port 443. No API key is needed.</string>
     <string name="cw_find_hermes">Find Hermes</string>
     <string name="cw_hermes_found">Hermes found</string>
     <string name="cw_ready_to_connect">Ready to connect</string>
@@ -618,9 +618,9 @@
     <string name="endpoints_close">Close</string>
     <string name="endpoints_actions">Endpoint actions</string>
     <string name="dashboard_address_editor_title">Gateway address</string>
-    <string name="dashboard_address_editor_body">Set the Dashboard and Gateway address for this connection. Include :port when needed, for example 192.168.1.10:9119 or https://hermes.example.com:10443. HTTPS is recommended. Other HTTP addresses need your explicit risk acknowledgement.</string>
+    <string name="dashboard_address_editor_body">Set the Dashboard and Gateway address for this connection. Include :port when needed, for example 192.168.1.10:9120 or https://hermes.example.com:10443. HTTPS is recommended. Other HTTP addresses need your explicit risk acknowledgement.</string>
     <string name="dashboard_address_label">Dashboard &amp; Gateway address</string>
-    <string name="dashboard_address_placeholder">192.168.1.10:9119</string>
+    <string name="dashboard_address_placeholder">192.168.1.10:9120</string>
     <string name="dashboard_address_required">Enter your Hermes Gateway address</string>
     <string name="dashboard_address_preview">Will use: %1$s</string>
     <string name="dashboard_address_oidc_hint">Changing the address preserves this gateway and its history references, but a different origin requires sign-in again. OIDC callbacks are configured on Hermes.</string>
@@ -3749,11 +3749,11 @@
     <string name="endpoints_pin_title">Pinned endpoints</string>
     <string name="endpoints_route_editor_desc">Add the Dashboard/Gateway address this phone should use on that network.</string>
     <string name="endpoints_route_name_placeholder">Route name</string>
-    <string name="endpoints_url_host_placeholder">100.x.y.z:9119 or https://host.ts.net:10443</string>
+    <string name="endpoints_url_host_placeholder">100.x.y.z:9120 or https://host.ts.net:10443</string>
     <string name="endpoints_url_supporting_blank">Enter the server’s Dashboard address</string>
     <string name="endpoints_url_supporting_enter">Use an http:// or https:// Dashboard address</string>
     <string name="endpoints_url_supporting_preview">Will test: %1$s</string>
-    <string name="endpoints_tailscale_setup_hint">Tailscale must be connected on both devices, and Hermes Dashboard must be reachable on port 9119.</string>
+    <string name="endpoints_tailscale_setup_hint">Tailscale must be connected on both devices, and Hermes Dashboard must be reachable on port 9120.</string>
     <string name="endpoints_setup_help">Tailscale setup help</string>
     <string name="image_viewer_error">Error saving image</string>
     <string name="image_viewer_failed">Failed to save image</string>

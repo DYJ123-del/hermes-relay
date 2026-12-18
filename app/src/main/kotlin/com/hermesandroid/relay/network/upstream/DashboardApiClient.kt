@@ -357,7 +357,7 @@ data class DashboardFetchedFile(
 )
 
 /**
- * Native client for the Hermes dashboard/admin server (:9119).
+ * Native client for the Hermes Webapp gateway / dashboard server (:9120).
  *
  * This is deliberately separate from [HermesApiClient] and all relay pairing
  * clients. Dashboard cookies authenticate standard admin surfaces such as

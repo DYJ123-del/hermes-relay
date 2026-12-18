@@ -2723,7 +2723,7 @@ private fun ErrorBody(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                     )
-                    // Name the exact target: the dashboard (:9119) is a
+                    // Name the exact target: the dashboard (:9120) is a
                     // separate server from the API (:8642), so "chat works"
                     // proves nothing about this URL — and on a moved route
                     // the host may differ from what the user configured.

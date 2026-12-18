@@ -43,7 +43,7 @@ class ConnectionCapabilitiesTest {
             relayUrl = "ws://192.168.1.25:8767",
         )
 
-        assertEquals("http://192.168.1.25:9119", connection.primaryEndpointUrl)
+        assertEquals("http://192.168.1.25:9120", connection.primaryEndpointUrl)
         assertTrue(connection.capabilities.dashboardGatewayConfigured)
         assertTrue(connection.capabilities.apiServerConfigured)
         assertTrue(connection.capabilities.relayConfigured)
@@ -84,7 +84,7 @@ class ConnectionCapabilitiesTest {
         assertEquals(
             "hermes.example.com",
             Connection.extractDefaultLabel(
-                dashboardUrl = "https://hermes.example.com:9119",
+                dashboardUrl = "https://hermes.example.com:9120",
                 apiServerUrl = "",
                 relayUrl = "",
             ),

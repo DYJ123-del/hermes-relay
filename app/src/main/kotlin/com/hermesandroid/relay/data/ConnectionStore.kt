@@ -575,16 +575,36 @@ class ConnectionStore private constructor(
  * path used by [ConnectionStore].
  */
 internal fun Connection.withDashboardDefaults(): Connection {
+    // 1.19.6: the Dashboard/Gateway surface moved to the canonical Webapp
+    // gateway (9120). Any stored route still on the deprecated :9119 relay
+    // port is rewritten once here, before the default-derivation and
+    // reconciliation below (which now synthesize :9120).
+    val remappedDashboardUrl = Connection.remapDeprecatedDashboardPort(dashboardUrl)
+    val remappedAuthenticatedOrigin = Connection.remapDeprecatedDashboardPort(authenticatedDashboardOrigin)
+    val remappedConsentOrigins = dashboardHttpConsentOrigins
+        .map { origin ->
+            Connection.remapDeprecatedDashboardPort(origin)?.takeIf { it != origin } ?: origin
+        }
+        .toSet()
+    val remappedRouteCandidates = routeCandidates.map { candidate ->
+        val dashboardUrl = candidate.dashboard?.url ?: return@map candidate
+        val remapped = Connection.remapDeprecatedDashboardPort(dashboardUrl)
+        if (remapped != null && remapped != dashboardUrl) {
+            candidate.copy(dashboard = DashboardEndpoint(url = remapped))
+        } else {
+            candidate
+        }
+    }
     val derivedDashboardUrl = Connection.deriveDefaultDashboardUrl(apiServerUrl)
-    val effectiveDashboardUrl = dashboardUrl?.takeIf { it.isNotBlank() } ?: derivedDashboardUrl
-    val legacyAuthenticatedRoute = routeCandidates.firstOrNull {
+    val effectiveDashboardUrl = remappedDashboardUrl?.takeIf { it.isNotBlank() } ?: derivedDashboardUrl
+    val legacyAuthenticatedRoute = remappedRouteCandidates.firstOrNull {
         it.role.equals(LEGACY_AUTHENTICATED_DASHBOARD_ROUTE_ROLE, ignoreCase = true)
     }
-    val migratedAuthenticatedOrigin = authenticatedDashboardOrigin
-        ?.let { normalizeCredentialFreeAuthenticatedDashboardOrigin(it, dashboardHttpConsentOrigins) }
+    val migratedAuthenticatedOrigin = remappedAuthenticatedOrigin
+        ?.let { normalizeCredentialFreeAuthenticatedDashboardOrigin(it, remappedConsentOrigins) }
         ?: legacyAuthenticatedRoute?.dashboard?.url
             ?.let(::normalizeCredentialFreeAuthenticatedDashboardOrigin)
-    val routesWithoutLegacyAuthentication = routeCandidates.filterNot {
+    val routesWithoutLegacyAuthentication = remappedRouteCandidates.filterNot {
         it.role.equals(LEGACY_AUTHENTICATED_DASHBOARD_ROUTE_ROLE, ignoreCase = true)
     }
     val storedOrDefaultRoutes = routesWithoutLegacyAuthentication.ifEmpty {
@@ -604,12 +624,14 @@ internal fun Connection.withDashboardDefaults(): Connection {
     return if (
         dashboardUrl != effectiveDashboardUrl ||
         authenticatedDashboardOrigin != migratedAuthenticatedOrigin ||
-        normalizedRoutes != routeCandidates ||
+        dashboardHttpConsentOrigins != remappedConsentOrigins ||
+        routeCandidates != normalizedRoutes ||
         normalizedPreferredRouteRole != preferredRouteRole
     ) {
         copy(
             dashboardUrl = effectiveDashboardUrl,
             authenticatedDashboardOrigin = migratedAuthenticatedOrigin,
+            dashboardHttpConsentOrigins = remappedConsentOrigins,
             routeCandidates = normalizedRoutes,
             preferredRouteRole = normalizedPreferredRouteRole,
         )

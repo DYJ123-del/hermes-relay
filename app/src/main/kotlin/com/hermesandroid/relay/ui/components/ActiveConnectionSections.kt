@@ -1199,7 +1199,7 @@ fun ActiveCardSecurityPosture(
     val currentPairedSession by connectionViewModel.currentPairedSession.collectAsState()
     val pairedDevices by connectionViewModel.pairedDevices.collectAsState()
     // Live dashboard path (Secure Link / preferred route), not only the saved
-    // plain :9119 configuredDashboardUrl that pairing still stores alongside.
+    // plain :9120 configuredDashboardUrl that pairing still stores alongside.
     val effectiveDashboardUrl by connectionViewModel.effectiveDashboardUrl.collectAsState()
     val dashboardDisplayUrl = effectiveDashboardUrl.trim().trimEnd('/').ifBlank {
         activeConnection?.resolvedDashboardUrl.orEmpty()

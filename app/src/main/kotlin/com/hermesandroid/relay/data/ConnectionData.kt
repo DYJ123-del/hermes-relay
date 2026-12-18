@@ -64,7 +64,7 @@ data class Connection(
     /**
      * Hermes dashboard/admin URL. Dashboard management features use this
      * separately from the relay pairing channel; a blank/null value means
-     * "derive from [apiServerUrl] using the conventional same-host :9119".
+     * "derive from [apiServerUrl] using the conventional same-host :9120".
      */
     val dashboardUrl: String? = null,
     /** User-accepted cleartext origins. This does not assert or monitor VPN protection. */
@@ -113,7 +113,7 @@ data class Connection(
     /**
      * Effective Dashboard/Gateway endpoint. A verified authenticated origin
      * wins without rewriting the saved network route. Legacy records retain
-     * the conventional same-host `:9119` derivation through
+     * the conventional same-host `:9120` derivation through
      * [configuredDashboardUrl].
      */
     val resolvedDashboardUrl: String
@@ -139,9 +139,38 @@ data class Connection(
          */
         const val LEGACY_TOKEN_STORE_KEY: String = "hermes_companion_auth_hw"
 
-        const val DEFAULT_DASHBOARD_PORT: Int = 9119
+        const val DEFAULT_DASHBOARD_PORT: Int = 9120
         const val DEFAULT_API_PORT: Int = 8642
         const val DEFAULT_RELAY_PORT: Int = 8767
+
+        /**
+         * The dashboard/relay port this app used before the canonical Webapp
+         * gateway (9120) became the default [DEFAULT_DASHBOARD_PORT]. Stored
+         * routes on this port are remapped once at load; see
+         * [remapDeprecatedDashboardPort].
+         */
+        const val DEPRECATED_DASHBOARD_PORT: Int = 9119
+
+        /**
+         * Rewrite a stored Dashboard route from the deprecated :9119 relay
+         * surface to the canonical Webapp gateway (:9120). Anything else —
+         * including explicit other ports, reverse proxies and Secure Link
+         * origins — passes through unchanged. Null/blank stays null/blank.
+         */
+        fun remapDeprecatedDashboardPort(url: String?): String? {
+            val trimmed = url?.trim()?.takeIf { it.isNotBlank() } ?: return url
+            return runCatching {
+                val uri = URI(trimmed)
+                if (uri.scheme == null || uri.host.isNullOrBlank() || uri.port != DEPRECATED_DASHBOARD_PORT) {
+                    return@runCatching trimmed
+                }
+                val host = uri.host
+                val scheme = uri.scheme
+                val hostPart = if (host.contains(":") && !host.startsWith("[")) "[$host]" else host
+                val path = (uri.rawPath ?: "").trimEnd('/')
+                "$scheme://$hostPart:$DEFAULT_DASHBOARD_PORT${if (path.isBlank()) "" else path}"
+            }.getOrDefault(trimmed)
+        }
 
         /**
          * Derive a stable per-connection EncryptedSharedPreferences filename
@@ -425,7 +454,7 @@ data class Connection(
         /**
          * Reconcile stored API-derived routes with the Dashboard origin that
          * was actually verified during setup. Older app versions synthesized
-         * `:9119` for every API route, even when the same host was reached
+         * `:9119` (deprecated; remapped to :9120 at load) for every API route, even when the same host was reached
          * through an HTTPS reverse proxy on 443. Replace only that conventional
          * synthesized value (or a missing value); preserve explicit and
          * different-host LAN/Tailscale routes.
@@ -531,7 +560,7 @@ data class Connection(
 
         /**
          * Normalize a hand-typed Dashboard/Gateway address. Bare private,
-         * LAN, and Tailscale hosts use upstream's `http://…:9119` default;
+         * LAN, and Tailscale hosts use upstream's `http://…:9120` default;
          * bare public hosts use `https://` on the standard HTTPS port.
          * Explicit schemes and ports are preserved for precise validation.
          */

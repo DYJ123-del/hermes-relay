@@ -332,7 +332,7 @@
     <string name="cw_connect_step_network_title">让服务器可访问</string>
     <string name="cw_connect_step_network_body">使用同一个 Wi-Fi，或将两台设备都连接到 Tailscale。</string>
     <string name="cw_connect_step_phone_title">从此手机连接</string>
-    <string name="cw_connect_step_phone_body">在下方搜索或输入仪表板地址，例如 192.168.1.10:9119。如有提示请登录；无需 API 密钥。</string>
+    <string name="cw_connect_step_phone_body">在下方搜索或输入仪表板地址，例如 192.168.1.10:9120。如有提示请登录；无需 API 密钥。</string>
     <string name="cw_nearby_searching">正在搜索附近设备…</string>
     <string name="cw_nearby_searching_hint">请确保手机与 Hermes 服务器位于同一网络。</string>
     <string name="cw_nearby_heading">附近的 Hermes</string>
@@ -345,8 +345,8 @@
     <string name="cw_manual_hermes_title">输入网关地址</string>
     <string name="cw_manual_hermes_description">输入可在此手机浏览器中打开的 Dashboard 地址。通过 LAN 或 VPN 访问时，主机需要可达的 Dashboard 和身份验证。若浏览器无法连接，请参阅设置指南。</string>
     <string name="cw_hermes_address">Hermes 地址</string>
-    <string name="cw_hermes_address_placeholder">192.168.1.10:9119</string>
-    <string name="cw_hermes_address_hint">示例：192.168.1.10:9119 或 https://hermes.example.com:10443。省略时，私有主机使用端口 9119，HTTPS 使用端口 443。无需 API 密钥。</string>
+    <string name="cw_hermes_address_placeholder">192.168.1.10:9120</string>
+    <string name="cw_hermes_address_hint">示例：192.168.1.10:9120 或 https://hermes.example.com:10443。省略时，私有主机使用端口 9120，HTTPS 使用端口 443。无需 API 密钥。</string>
     <string name="cw_find_hermes">查找 Hermes</string>
     <string name="cw_hermes_found">已找到 Hermes</string>
     <string name="cw_ready_to_connect">可以连接</string>
@@ -3281,7 +3281,7 @@
     <string name="endpoints_pin_title">固定端点</string>
     <string name="endpoints_route_editor_desc">添加此手机在该网络上应使用的 Dashboard/Gateway 地址。</string>
     <string name="endpoints_route_name_placeholder">路由名称</string>
-    <string name="endpoints_url_host_placeholder">100.x.y.z:9119 或 https://host.ts.net:10443</string>
+    <string name="endpoints_url_host_placeholder">100.x.y.z:9120 或 https://host.ts.net:10443</string>
     <string name="endpoints_url_supporting_blank">输入服务器的 Dashboard 地址</string>
     <string name="endpoints_url_supporting_enter">使用 http:// 或 https:// Dashboard 地址</string>
     <string name="endpoints_url_supporting_preview">将测试：%1$s</string>
@@ -3536,7 +3536,7 @@
     <string name="active_section_api_key_explainer">API_SERVER_KEY 需要在 Hermes 服务器上创建，并非由此应用提供。仅在启用可选 API 服务器时配置；该服务器需要可用密钥，并在此输入相同的值。</string>
     <string name="active_section_scan_relay_qr">扫描 Relay 二维码</string>
     <string name="active_section_direct_relay_endpoint">直接 Relay 端点</string>
-    <string name="endpoints_tailscale_setup_hint">两台设备都必须连接 Tailscale，并且 Hermes Dashboard 必须可通过端口 9119 访问。</string>
+    <string name="endpoints_tailscale_setup_hint">两台设备都必须连接 Tailscale，并且 Hermes Dashboard 必须可通过端口 9120 访问。</string>
     <string name="endpoints_setup_help">Tailscale 设置帮助</string>
     <string name="voice_settings_provider_desc">语音生成的位置。可用选项来自此 Hermes 主机及其已安装的提供商。</string>
     <string name="voice_settings_model_desc">Latest 会跟随提供商升级。选择带版本的模型可固定语音行为。</string>
@@ -4475,11 +4475,11 @@
     <string name="active_section_unavailable_mechanism">Unavailable · %1$s</string>
     <string name="api_fallback_title">直接 API</string>
     <string name="current_surface_paths_title">Current paths</string>
-    <string name="dashboard_address_editor_body">设置此连接的 Dashboard 和 Gateway 地址。需要时请包含 :端口，例如 192.168.1.10:9119 或 https://hermes.example.com:10443。建议使用 HTTPS。其他 HTTP 地址需要明确接受风险。</string>
+    <string name="dashboard_address_editor_body">设置此连接的 Dashboard 和 Gateway 地址。需要时请包含 :端口，例如 192.168.1.10:9120 或 https://hermes.example.com:10443。建议使用 HTTPS。其他 HTTP 地址需要明确接受风险。</string>
     <string name="dashboard_address_editor_title">网关地址</string>
     <string name="dashboard_address_label">Dashboard &amp; Gateway address</string>
 <string name="dashboard_address_oidc_hint">更改地址会保留此 Gateway 和历史记录引用，但更换源后需要重新登录。OIDC 回调在 Hermes 上配置。</string>
-    <string name="dashboard_address_placeholder">192.168.1.10:9119</string>
+    <string name="dashboard_address_placeholder">192.168.1.10:9120</string>
     <string name="dashboard_address_preview">Will use: %1$s</string>
     <string name="dashboard_address_required">输入 Hermes Gateway 地址</string>
     <string name="dashboard_gateway_configured">Configured address</string>

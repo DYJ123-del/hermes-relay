@@ -129,7 +129,7 @@ class EndpointResolver(
      * Second arg is the concrete probe request URL when known — callers must
      * pin only when *this* request targets the Secure Link authority. Using a
      * pin client for every surface on a LAN candidate that merely *stores* a
-     * Secure Link relay URL breaks plain :9119/:8642 probes (authority guard
+     * Secure Link relay URL breaks plain :9120/:8642 probes (authority guard
      * throws IOException → "Unreachable - IOException").
      */
     private val clientForCandidate: ((EndpointCandidate, probeRequestUrl: String?) -> OkHttpClient?)? = null,

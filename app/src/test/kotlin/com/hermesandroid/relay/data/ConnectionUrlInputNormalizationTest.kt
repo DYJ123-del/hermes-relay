@@ -82,7 +82,7 @@ class ConnectionUrlInputNormalizationTest {
     @Test
     fun dashboardDefaultPort_isHonored() {
         assertEquals(
-            "http://192.168.1.10:9119",
+            "http://192.168.1.10:9120",
             Connection.normalizeApiUrlInput(
                 "192.168.1.10",
                 defaultPort = Connection.DEFAULT_DASHBOARD_PORT,

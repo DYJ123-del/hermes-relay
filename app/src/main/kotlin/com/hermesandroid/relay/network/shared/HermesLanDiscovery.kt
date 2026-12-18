@@ -49,7 +49,7 @@ object HermesLanDiscovery {
     suspend fun scan(
         context: Context,
         apiPort: Int = 8642,
-        dashboardPort: Int = 9119,
+        dashboardPort: Int = 9120,
         dashboardOnly: Boolean = false,
     ): List<HermesLanDiscoveryResult> = withContext(Dispatchers.IO) {
         val hosts = prioritizeHostSweep(localLanHosts(context.applicationContext))

@@ -16,7 +16,7 @@ class ConnectionDashboardFieldsTest {
     @Test
     fun deriveDefaultDashboardUrl_usesSameHostAndDashboardPort() {
         assertEquals(
-            "http://example.local:9119",
+            "http://example.local:9120",
             Connection.deriveDefaultDashboardUrl("http://example.local:8642"),
         )
     }
@@ -24,7 +24,7 @@ class ConnectionDashboardFieldsTest {
     @Test
     fun deriveDefaultDashboardUrl_preservesHttpsScheme() {
         assertEquals(
-            "https://hermes.example.com:9119",
+            "https://hermes.example.com:9120",
             Connection.deriveDefaultDashboardUrl("https://hermes.example.com:8642"),
         )
     }
@@ -32,7 +32,7 @@ class ConnectionDashboardFieldsTest {
     @Test
     fun deriveDefaultDashboardUrl_wrapsIpv6Host() {
         assertEquals(
-            "http://[::1]:9119",
+            "http://[::1]:9120",
             Connection.deriveDefaultDashboardUrl("http://[::1]:8642"),
         )
     }
@@ -46,7 +46,7 @@ class ConnectionDashboardFieldsTest {
     fun deriveDefaultApiUrl_usesSameHostAndApiPort() {
         assertEquals(
             "http://100.75.1.2:8642",
-            Connection.deriveDefaultApiUrl("http://100.75.1.2:9119"),
+            Connection.deriveDefaultApiUrl("http://100.75.1.2:9120"),
         )
     }
 
@@ -54,7 +54,7 @@ class ConnectionDashboardFieldsTest {
     fun deriveDefaultApiUrl_preservesHttpsAndIpv6Host() {
         assertEquals(
             "https://[fd7a:115c:a1e0::1]:8642",
-            Connection.deriveDefaultApiUrl("https://[fd7a:115c:a1e0::1]:9119"),
+            Connection.deriveDefaultApiUrl("https://[fd7a:115c:a1e0::1]:9120"),
         )
     }
 
@@ -70,22 +70,22 @@ class ConnectionDashboardFieldsTest {
     @Test
     fun resolvedDashboardUrl_prefersAuthenticatedOriginWithoutReplacingConfiguredRoute() {
         val connection = sampleConnection(
-            dashboardUrl = "http://192.168.1.20:9119",
+            dashboardUrl = "http://192.168.1.20:9120",
         ).copy(authenticatedDashboardOrigin = "https://hermes.example.com")
 
         assertEquals("https://hermes.example.com", connection.resolvedDashboardUrl)
-        assertEquals("http://192.168.1.20:9119", connection.configuredDashboardUrl)
-        assertEquals("http://192.168.1.20:9119", connection.dashboardUrl)
+        assertEquals("http://192.168.1.20:9120", connection.configuredDashboardUrl)
+        assertEquals("http://192.168.1.20:9120", connection.dashboardUrl)
     }
 
     @Test
     fun privateHttpAuthenticatedOrigin_survivesResolutionAndReload() {
         listOf(
-            "http://100.75.1.2:9119",
-            "http://127.0.0.1:9119",
-            "http://[::1]:9119",
+            "http://100.75.1.2:9120",
+            "http://127.0.0.1:9120",
+            "http://[::1]:9120",
         ).forEach { origin ->
-            val stored = sampleConnection(dashboardUrl = "http://192.168.1.20:9119")
+            val stored = sampleConnection(dashboardUrl = "http://192.168.1.20:9120")
                 .copy(authenticatedDashboardOrigin = origin)
 
             assertEquals(origin, stored.resolvedDashboardUrl)
@@ -99,7 +99,7 @@ class ConnectionDashboardFieldsTest {
         }
         assertNull(
             sampleConnection().copy(
-                authenticatedDashboardOrigin = "http://public.example.test:9119",
+                authenticatedDashboardOrigin = "http://public.example.test:9120",
             ).withDashboardDefaults().authenticatedDashboardOrigin,
         )
     }
@@ -108,7 +108,7 @@ class ConnectionDashboardFieldsTest {
     fun resolvedDashboardUrl_derivesWhenMissing() {
         val connection = sampleConnection(dashboardUrl = null)
 
-        assertEquals("http://localhost:9119", connection.resolvedDashboardUrl)
+        assertEquals("http://localhost:9120", connection.resolvedDashboardUrl)
     }
 
     @Test
@@ -126,7 +126,7 @@ class ConnectionDashboardFieldsTest {
         val connection = json.decodeFromString<Connection>(legacyJson)
 
         assertNull(connection.dashboardUrl)
-        assertEquals("http://localhost:9119", connection.resolvedDashboardUrl)
+        assertEquals("http://localhost:9120", connection.resolvedDashboardUrl)
         assertTrue(Connection.isAutoManagedDashboardUrl(connection.dashboardUrl, connection.apiServerUrl))
         assertEquals(0, connection.routeCandidates.size)
         assertEquals(false, connection.gitRepoScanningEnabled)
@@ -201,7 +201,7 @@ class ConnectionDashboardFieldsTest {
             candidates = stored,
         )
 
-        assertEquals("http://100.71.8.56:9119", repaired.single().dashboard?.url)
+        assertEquals("http://100.71.8.56:9120", repaired.single().dashboard?.url)
     }
 
     @Test
@@ -237,7 +237,7 @@ class ConnectionDashboardFieldsTest {
             priority = 0,
             api = ApiEndpoint("192.168.1.20", 8642),
             relay = RelayEndpoint("ws://192.168.1.20:8767"),
-            dashboard = DashboardEndpoint("http://192.168.1.20:9119"),
+            dashboard = DashboardEndpoint("http://192.168.1.20:9120"),
         )
         val legacyAuthenticationRoute = EndpointCandidate(
             role = LEGACY_AUTHENTICATED_DASHBOARD_ROUTE_ROLE,
@@ -262,14 +262,14 @@ class ConnectionDashboardFieldsTest {
         val lan = EndpointCandidate(
             role = "lan",
             priority = 0,
-            dashboard = DashboardEndpoint("http://192.168.1.20:9119"),
+            dashboard = DashboardEndpoint("http://192.168.1.20:9120"),
         )
         val unsafeLegacyAuthenticationRoute = EndpointCandidate(
             role = LEGACY_AUTHENTICATED_DASHBOARD_ROUTE_ROLE,
             priority = 0,
             dashboard = DashboardEndpoint("http://hermes.example.com"),
         )
-        val stored = sampleConnection(dashboardUrl = "http://192.168.1.20:9119").copy(
+        val stored = sampleConnection(dashboardUrl = "http://192.168.1.20:9120").copy(
             routeCandidates = listOf(lan, unsafeLegacyAuthenticationRoute),
             preferredRouteRole = "lan",
         )
@@ -290,7 +290,7 @@ class ConnectionDashboardFieldsTest {
         )
 
         assertEquals("tailscale", route?.role)
-        assertEquals("http://100.75.1.2:9119", route?.dashboard?.url)
+        assertEquals("http://100.75.1.2:9120", route?.dashboard?.url)
         assertNull(route?.api)
         assertNull(route?.relay)
     }
@@ -313,20 +313,20 @@ class ConnectionDashboardFieldsTest {
     fun inferRouteRole_detectsTailscaleCgnat() {
         assertEquals("tailscale", Connection.inferRouteRole("https://100.75.1.2:8642"))
         assertEquals("lan", Connection.inferRouteRole("http://10.0.0.5:8642"))
-        assertEquals("lan", Connection.inferRouteRole("http://homelab.lan:9119"))
-        assertEquals("lan", Connection.inferRouteRole("http://hermes-box:9119"))
-        assertEquals("lan", Connection.inferRouteRole("http://[fd00::10]:9119"))
-        assertEquals("lan", Connection.inferRouteRole("http://[fe80::10]:9119"))
-        assertEquals("tailscale", Connection.inferRouteRole("http://[fd7a:115c:a1e0::10]:9119"))
-        assertEquals("public", Connection.inferRouteRole("https://[2001:4860:4860::8888]:9119"))
+        assertEquals("lan", Connection.inferRouteRole("http://homelab.lan:9120"))
+        assertEquals("lan", Connection.inferRouteRole("http://hermes-box:9120"))
+        assertEquals("lan", Connection.inferRouteRole("http://[fd00::10]:9120"))
+        assertEquals("lan", Connection.inferRouteRole("http://[fe80::10]:9120"))
+        assertEquals("tailscale", Connection.inferRouteRole("http://[fd7a:115c:a1e0::10]:9120"))
+        assertEquals("public", Connection.inferRouteRole("https://[2001:4860:4860::8888]:9120"))
         assertEquals("public", Connection.inferRouteRole("https://hermes.example.com:8642"))
     }
 
     @Test
     fun normalizeDashboardUrlInput_usesHttpsForBarePublicHosts() {
         assertEquals("https://hermes.example.com", Connection.normalizeDashboardUrlInput("hermes.example.com"))
-        assertEquals("http://homelab.lan:9119", Connection.normalizeDashboardUrlInput("homelab.lan"))
-        assertEquals("http://100.75.1.2:9119", Connection.normalizeDashboardUrlInput("100.75.1.2"))
+        assertEquals("http://homelab.lan:9120", Connection.normalizeDashboardUrlInput("homelab.lan"))
+        assertEquals("http://100.75.1.2:9120", Connection.normalizeDashboardUrlInput("100.75.1.2"))
     }
 
     @Test

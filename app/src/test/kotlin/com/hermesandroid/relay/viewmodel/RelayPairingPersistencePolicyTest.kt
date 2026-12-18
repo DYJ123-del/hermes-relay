@@ -155,7 +155,7 @@ class RelayPairingPersistencePolicyTest {
         assertEquals(listOf("lan", "tailscale"), result.routeCandidates.map { it.role })
         assertEquals("100.71.8.56", result.routeCandidates[1].api?.host)
         assertEquals(
-            "http://100.71.8.56:9119",
+            "http://100.71.8.56:9120",
             result.routeCandidates[1].dashboard?.url,
         )
         assertEquals("ws://100.71.8.56:8767", result.routeCandidates[1].relay?.url)
@@ -189,7 +189,7 @@ class RelayPairingPersistencePolicyTest {
         )
 
         assertEquals(
-            "http://100.71.8.56:9119",
+            "http://100.71.8.56:9120",
             result.routeCandidates.single().dashboard?.url,
         )
     }

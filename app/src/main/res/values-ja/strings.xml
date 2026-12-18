@@ -332,7 +332,7 @@
     <string name="cw_connect_step_network_title">サーバーに接続できる状態にする</string>
     <string name="cw_connect_step_network_body">同じ Wi-Fi を使うか、両方のデバイスを Tailscale に接続します。</string>
     <string name="cw_connect_step_phone_title">このスマートフォンから接続</string>
-    <string name="cw_connect_step_phone_body">下で検索するか、192.168.1.10:9119 のようなダッシュボードアドレスを入力します。表示された場合はサインインしてください。API キーは不要です。</string>
+    <string name="cw_connect_step_phone_body">下で検索するか、192.168.1.10:9120 のようなダッシュボードアドレスを入力します。表示された場合はサインインしてください。API キーは不要です。</string>
     <string name="cw_nearby_searching">付近を検索中…</string>
     <string name="cw_nearby_searching_hint">スマートフォンを Hermes サーバーと同じネットワークに接続してください。</string>
     <string name="cw_nearby_heading">付近の Hermes</string>
@@ -345,8 +345,8 @@
     <string name="cw_manual_hermes_title">ゲートウェイのアドレスを入力</string>
     <string name="cw_manual_hermes_description">この端末のブラウザーで開ける Dashboard アドレスを入力してください。LAN や VPN では、ホストの Dashboard が到達可能で認証を設定済みである必要があります。接続できない場合はセットアップガイドを確認してください。</string>
     <string name="cw_hermes_address">Hermes アドレス</string>
-    <string name="cw_hermes_address_placeholder">192.168.1.10:9119</string>
-    <string name="cw_hermes_address_hint">例: 192.168.1.10:9119 または https://hermes.example.com:10443。省略した場合、プライベートホストはポート 9119、HTTPS はポート 443 を使用します。API キーは不要です。</string>
+    <string name="cw_hermes_address_placeholder">192.168.1.10:9120</string>
+    <string name="cw_hermes_address_hint">例: 192.168.1.10:9120 または https://hermes.example.com:10443。省略した場合、プライベートホストはポート 9120、HTTPS はポート 443 を使用します。API キーは不要です。</string>
     <string name="cw_find_hermes">Hermes を検索</string>
     <string name="cw_hermes_found">Hermes が見つかりました</string>
     <string name="cw_ready_to_connect">接続できます</string>
@@ -3357,7 +3357,7 @@
     <string name="endpoints_pin_title">固定されたエンドポイント</string>
     <string name="endpoints_route_editor_desc">このネットワークで電話が使用する Dashboard/Gateway アドレスを追加します。</string>
     <string name="endpoints_route_name_placeholder">路線名</string>
-    <string name="endpoints_url_host_placeholder">100.x.y.z:9119 または https://host.ts.net:10443</string>
+    <string name="endpoints_url_host_placeholder">100.x.y.z:9120 または https://host.ts.net:10443</string>
     <string name="endpoints_url_supporting_blank">サーバーの Dashboard アドレスを入力します</string>
     <string name="endpoints_url_supporting_enter">http:// または https:// の Dashboard アドレスを使用します</string>
     <string name="endpoints_url_supporting_preview">テスト対象: %1$s</string>
@@ -3600,7 +3600,7 @@
     <string name="active_section_api_key_explainer">API_SERVER_KEY は Hermes サーバー上で作成します。このアプリからは発行されません。任意の API サーバーを有効にする場合のみ設定します。このサーバーには使用可能なキーが必要です。同じ値をここに入力してください。</string>
     <string name="active_section_scan_relay_qr">Relay QR をスキャン</string>
     <string name="active_section_direct_relay_endpoint">Relay の直接エンドポイント</string>
-    <string name="endpoints_tailscale_setup_hint">両方のデバイスで Tailscale に接続し、Hermes Dashboard がポート 9119 で到達可能である必要があります。</string>
+    <string name="endpoints_tailscale_setup_hint">両方のデバイスで Tailscale に接続し、Hermes Dashboard がポート 9120 で到達可能である必要があります。</string>
     <string name="endpoints_setup_help">Tailscale セットアップヘルプ</string>
     <string name="voice_settings_provider_desc">音声を生成する場所です。利用可能な選択肢は、この Hermes ホストとインストール済みプロバイダーから取得されます。</string>
     <string name="voice_settings_model_desc">Latest はプロバイダーの更新に追従します。音声の動作を固定するには、バージョン付きモデルを選択します。</string>
@@ -4546,11 +4546,11 @@
     <string name="active_section_unavailable_mechanism">Unavailable · %1$s</string>
     <string name="api_fallback_title">Direct API</string>
     <string name="current_surface_paths_title">Current paths</string>
-    <string name="dashboard_address_editor_body">この接続の Dashboard と Gateway のアドレスを設定します。必要に応じて :ポートを指定してください（例: 192.168.1.10:9119 または https://hermes.example.com:10443）。HTTPS を推奨します。それ以外の HTTP アドレスにはリスクへの明示的な同意が必要です。</string>
+    <string name="dashboard_address_editor_body">この接続の Dashboard と Gateway のアドレスを設定します。必要に応じて :ポートを指定してください（例: 192.168.1.10:9120 または https://hermes.example.com:10443）。HTTPS を推奨します。それ以外の HTTP アドレスにはリスクへの明示的な同意が必要です。</string>
     <string name="dashboard_address_editor_title">ゲートウェイのアドレス</string>
     <string name="dashboard_address_label">Dashboard &amp; Gateway address</string>
 <string name="dashboard_address_oidc_hint">アドレスを変更しても Gateway と履歴への参照は保持されますが、接続元が変わる場合は再サインインが必要です。OIDC コールバックは Hermes 側で設定します。</string>
-    <string name="dashboard_address_placeholder">192.168.1.10:9119</string>
+    <string name="dashboard_address_placeholder">192.168.1.10:9120</string>
     <string name="dashboard_address_preview">Will use: %1$s</string>
     <string name="dashboard_address_required">Hermes Gateway のアドレスを入力してください</string>
     <string name="dashboard_gateway_configured">Configured address</string>
